@@ -26,10 +26,10 @@ Rules for agents and developers writing code that uses `jido_character`.
 
 ## Use helpers to append to lists
 
-- `add_knowledge/3`, `add_instruction/2`, `add_trait/3`, `add_value/2`,
-  `add_quirk/2`, `add_expression/2` and `add_fact/2` append instead of
-  replacing. Each accepts a string or a list.
-- `add_memory/3` takes one entry, as a string or a map. Call it once per entry.
+- `add_knowledge/3`, `add_instruction/2`, `add_memory/3`, `add_trait/3`,
+  `add_value/2`, `add_quirk/2`, `add_expression/2` and `add_fact/2` append
+  instead of replacing. Each accepts a string, a map where the field takes
+  maps, or a list.
 - `add_memory/3` drops the oldest entries when the memory `capacity`
   (default 100) is exceeded.
 - Schema limits still apply after appending, for example at most 10 traits,
@@ -47,8 +47,11 @@ Rules for agents and developers writing code that uses `jido_character`.
 ## Module-based characters
 
 - `use Jido.Character, defaults: %{...}` generates `new/1`, `update/2`,
-  `to_context/2`, `save/1` and the helpers. `new/1` shallow-merges the given
-  attributes over `defaults`.
+  `to_context/2`, `save/1` and the helpers. `new/1` deep merges the given
+  attributes over `defaults`, like `update/2`.
+- Keys a nested section does not define, such as `%{identity: %{rol: "x"}}`,
+  are ignored rather than rejected, in `new/1` and `update/2` alike. Check
+  spelling against the `Jido.Character.Schema.*` structs.
 - `save/1` calls the configured `adapter` (default
   `Jido.Character.Persistence.Memory`, an ETS table that is lost when the VM
   stops). Read back with `adapter().get(definition(), id)`.
@@ -62,4 +65,9 @@ Rules for agents and developers writing code that uses `jido_character`.
   message.
 - Choose a renderer with the `:renderer` option, the module's `renderer:`
   setting or `config :jido_character, Jido.Character.Renderer, renderer: ...`.
-  Only `:renderer_opts` reach the renderer.
+  Only `:renderer_opts` reach the renderer. Per-call `renderer_opts` merge
+  over the module's; a per-call renderer does not receive the module's
+  `renderer_opts`.
+- `evolve/2` ages by whole years within each call and does not carry the
+  remainder, so many short calls never age a character. Pass the full
+  elapsed time when aging matters.

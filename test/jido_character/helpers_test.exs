@@ -289,4 +289,26 @@ defmodule Jido.Character.HelpersTest do
       assert {:ok, ^no_identity} = Character.evolve(no_identity, years: 1)
     end
   end
+
+  describe "add_memory/3 with a list (#59)" do
+    test "appends entries in order and applies options to strings", %{char: char} do
+      {:ok, updated} =
+        Character.add_memory(char, ["First", %{content: "Second", importance: 0.9}], category: "events")
+
+      assert [
+               %{content: "First", category: "events", importance: 0.5},
+               %{content: "Second", category: nil, importance: 0.9}
+             ] = updated.memory.entries
+
+      assert updated.version == char.version + 1
+    end
+
+    test "keeps only the newest entries within capacity" do
+      {:ok, char} = Character.new(%{name: "Cap", memory: %{capacity: 2}})
+
+      {:ok, updated} = Character.add_memory(char, ["A", "B", "C"])
+
+      assert Enum.map(updated.memory.entries, & &1.content) == ["B", "C"]
+    end
+  end
 end

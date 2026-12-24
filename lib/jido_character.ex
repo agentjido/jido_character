@@ -87,6 +87,11 @@ defmodule Jido.Character do
   alias Jido.Character.Renderer
   alias Jido.Character.Schema
 
+  # Defaults come from the schema structs so they cannot drift apart.
+  @default_capacity struct(Schema.Memory).capacity
+  @default_importance struct(Schema.MemoryEntry).importance
+  @default_decay_rate struct(Schema.MemoryEntry).decay_rate
+
   @doc """
   Validates a character map against `Jido.Character.Schema.character/0`.
 
@@ -137,12 +142,7 @@ defmodule Jido.Character do
   Raises `ArgumentError` if validation fails.
   """
   @spec new!(map()) :: t()
-  def new!(attrs \\ %{}) do
-    case new(attrs) do
-      {:ok, character} -> character
-      {:error, errors} -> raise ArgumentError, format_errors("Invalid character", errors)
-    end
-  end
+  def new!(attrs \\ %{}), do: attrs |> new() |> __unwrap__!("Invalid character")
 
   defp normalize_keys(attrs) do
     Map.new(attrs, fn
@@ -228,12 +228,7 @@ defmodule Jido.Character do
   Raises `ArgumentError` if validation fails.
   """
   @spec update!(t(), map()) :: t()
-  def update!(character, attrs) do
-    case update(character, attrs) do
-      {:ok, updated} -> updated
-      {:error, errors} -> raise ArgumentError, format_errors("Invalid update", errors)
-    end
-  end
+  def update!(character, attrs), do: character |> update(attrs) |> __unwrap__!("Invalid update")
 
   defp bump_version(attrs, %{version: version}) when is_integer(version) do
     Map.put(attrs, :version, version + 1)
@@ -254,6 +249,40 @@ defmodule Jido.Character do
           v2
       end
     end)
+  end
+
+  # Shared by the raising functions here and in `use Jido.Character` modules.
+  @doc false
+  @spec __unwrap__!({:ok, t()} | {:error, term()}, String.t()) :: t()
+  def __unwrap__!({:ok, character}, _prefix), do: character
+  def __unwrap__!({:error, errors}, prefix), do: raise(ArgumentError, format_errors(prefix, List.wrap(errors)))
+
+  # Applies a module's defaults under the given attributes with the same
+  # deep merge as `update/2`.
+  @doc false
+  @spec __merge_defaults__(map(), map()) :: map()
+  def __merge_defaults__(defaults, attrs), do: deep_merge(defaults, normalize_keys(attrs))
+
+  # Combines a module's renderer options with per-call options. Per-call
+  # `renderer_opts` merge over the module's; a per-call renderer other than
+  # the module's does not receive the module's `renderer_opts`.
+  @doc false
+  @spec __render_opts__(keyword(), keyword()) :: keyword()
+  def __render_opts__(module_opts, opts) do
+    module_renderer = module_opts[:renderer]
+
+    module_opts =
+      case Keyword.fetch(opts, :renderer) do
+        {:ok, renderer} when renderer != module_renderer -> []
+        _ -> module_opts
+      end
+
+    renderer_opts = Keyword.merge(module_opts[:renderer_opts] || [], opts[:renderer_opts] || [])
+    merged = Keyword.merge(module_opts, opts)
+
+    if renderer_opts == [],
+      do: Keyword.delete(merged, :renderer_opts),
+      else: Keyword.put(merged, :renderer_opts, renderer_opts)
   end
 
   defp format_errors(prefix, errors) when is_list(errors) do
@@ -387,17 +416,30 @@ defmodule Jido.Character do
 
       # Full map
       {:ok, char} = Jido.Character.add_memory(char, %{content: "User said hello", importance: 0.5})
+
+      # Multiple entries, oldest first
+      {:ok, char} = Jido.Character.add_memory(char, ["Met the user", "User prefers Elixir"])
   """
-  @spec add_memory(t(), String.t() | map(), keyword()) :: {:ok, t()} | {:error, errors()}
+  @spec add_memory(t(), String.t() | map() | [String.t() | map()], keyword()) ::
+          {:ok, t()} | {:error, errors()}
   def add_memory(character, content, opts \\ [])
 
   def add_memory(character, content, opts) when is_binary(content) do
-    entry = build_memory_entry(content, opts)
-    append_memory_entry(character, entry)
+    append_memory_entries(character, [build_memory_entry(content, opts)])
   end
 
   def add_memory(character, %{} = entry, _opts) do
-    append_memory_entry(character, entry)
+    append_memory_entries(character, [entry])
+  end
+
+  def add_memory(character, entries, opts) when is_list(entries) do
+    normalized =
+      Enum.map(entries, fn
+        content when is_binary(content) -> build_memory_entry(content, opts)
+        %{} = entry -> entry
+      end)
+
+    append_memory_entries(character, normalized)
   end
 
   defp build_memory_entry(content, opts) do
@@ -407,12 +449,12 @@ defmodule Jido.Character do
     |> maybe_put(:category, opts[:category])
   end
 
-  defp append_memory_entry(character, entry) do
+  defp append_memory_entries(character, added) do
     memory = section(character, :memory)
     entries = Map.get(memory, :entries, [])
-    capacity = Map.get(memory, :capacity, 100)
+    capacity = Map.get(memory, :capacity, @default_capacity)
 
-    new_entries = entries ++ [entry]
+    new_entries = entries ++ added
 
     trimmed_entries =
       if length(new_entries) > capacity do
@@ -622,12 +664,7 @@ defmodule Jido.Character do
   Raises `ArgumentError` if validation fails.
   """
   @spec evolve!(t(), keyword()) :: t()
-  def evolve!(character, opts \\ []) do
-    case evolve(character, opts) do
-      {:ok, evolved} -> evolved
-      {:error, errors} -> raise ArgumentError, format_errors("Evolution failed", errors)
-    end
-  end
+  def evolve!(character, opts \\ []), do: character |> evolve(opts) |> __unwrap__!("Evolution failed")
 
   defp maybe_put_evolved_age(attrs, _character, _total_days, false), do: attrs
 
@@ -676,8 +713,8 @@ defmodule Jido.Character do
   end
 
   defp decay_entry(entry, total_days) do
-    importance = Map.get(entry, :importance, 0.5)
-    decay_rate = Map.get(entry, :decay_rate, 0.1)
+    importance = Map.get(entry, :importance, @default_importance)
+    decay_rate = Map.get(entry, :decay_rate, @default_decay_rate)
 
     effective = importance * :math.pow(1.0 - decay_rate, total_days)
     Map.put(entry, :importance, effective)
@@ -686,7 +723,7 @@ defmodule Jido.Character do
   defp maybe_prune_entries(entries, nil), do: entries
 
   defp maybe_prune_entries(entries, min_importance) do
-    Enum.filter(entries, fn entry -> Map.get(entry, :importance, 0.5) >= min_importance end)
+    Enum.filter(entries, fn entry -> Map.get(entry, :importance, @default_importance) >= min_importance end)
   end
 
   defmacro __using__(opts) do
@@ -727,35 +764,39 @@ defmodule Jido.Character do
       @spec adapter_opts() :: keyword()
       def adapter_opts, do: @jido_character_definition.adapter_opts
 
-      @doc "Return configured renderer module."
+      @doc """
+      Return the renderer this module uses: its `renderer:` option, or else
+      the configured global renderer, or else `Jido.Character.Context.Renderer`.
+      """
       @spec renderer() :: module()
-      def renderer, do: @jido_character_definition.renderer
+      def renderer do
+        Keyword.get(@jido_character_render_opts, :renderer) || Jido.Character.Renderer.default_renderer()
+      end
 
       @doc "Return configured renderer options."
       @spec renderer_opts() :: keyword()
       def renderer_opts, do: @jido_character_definition.renderer_opts
 
-      @doc "Create a new character instance using defaults and overrides."
-      @spec new(map()) :: {:ok, Character.t()} | {:error, Character.errors()}
-      def new(attrs \\ %{}) do
-        merged = Map.merge(defaults(), attrs)
-        Character.new(merged)
-      end
+      @doc """
+      Create a new character instance from defaults and overrides.
 
-      @doc "Create a new character instance, raising on error."
+      Overrides are deep merged over `defaults/0`, like `update/2`: nested
+      maps keep the default keys they do not set, and lists are replaced.
+      """
+      @spec new(map()) :: {:ok, Character.t()} | {:error, Character.errors()}
+      def new(attrs \\ %{}), do: Character.new(Character.__merge_defaults__(defaults(), attrs))
+
+      @doc "Create a new character instance with `new/1`, raising on error."
       @spec new!(map()) :: Character.t()
-      def new!(attrs \\ %{}) do
-        merged = Map.merge(defaults(), attrs)
-        Character.new!(merged)
-      end
+      def new!(attrs \\ %{}), do: attrs |> new() |> Character.__unwrap__!("Invalid character")
 
       @doc "Update an existing character immutably."
       @spec update(Character.t(), map()) :: {:ok, Character.t()} | {:error, Character.errors()}
       def update(character, attrs), do: Character.update(character, attrs)
 
-      @doc "Update an existing character, raising on error."
+      @doc "Update an existing character with `update/2`, raising on error."
       @spec update!(Character.t(), map()) :: Character.t()
-      def update!(character, attrs), do: Character.update!(character, attrs)
+      def update!(character, attrs), do: character |> update(attrs) |> Character.__unwrap__!("Invalid update")
 
       @doc "Validate character attributes."
       @spec validate(map()) :: {:ok, Character.t()} | {:error, Character.errors()}
@@ -764,13 +805,13 @@ defmodule Jido.Character do
       @doc "Render this character to LLM context."
       @spec to_context(Character.t(), keyword()) :: ReqLLM.Context.t()
       def to_context(character, opts \\ []) do
-        Character.to_context(character, Keyword.merge(@jido_character_render_opts, opts))
+        Character.to_context(character, Character.__render_opts__(@jido_character_render_opts, opts))
       end
 
       @doc "Render this character to a system prompt string."
       @spec to_system_prompt(Character.t(), keyword()) :: String.t()
       def to_system_prompt(character, opts \\ []) do
-        Character.to_system_prompt(character, Keyword.merge(@jido_character_render_opts, opts))
+        Character.to_system_prompt(character, Character.__render_opts__(@jido_character_render_opts, opts))
       end
 
       @doc "Persist this character using the configured adapter."
@@ -791,7 +832,7 @@ defmodule Jido.Character do
       def add_instruction(character, instruction), do: Character.add_instruction(character, instruction)
 
       @doc "Add a memory entry to a character."
-      @spec add_memory(Character.t(), String.t() | map(), keyword()) ::
+      @spec add_memory(Character.t(), String.t() | map() | [String.t() | map()], keyword()) ::
               {:ok, Character.t()} | {:error, Character.errors()}
       def add_memory(character, content, opts \\ []), do: Character.add_memory(character, content, opts)
 
@@ -824,11 +865,16 @@ defmodule Jido.Character do
       @spec evolve(Character.t(), keyword()) :: {:ok, Character.t()} | {:error, Character.errors()}
       def evolve(character, opts \\ []), do: Character.evolve(character, opts)
 
-      @doc "Evolve a character, raising on error."
+      @doc "Evolve a character with `evolve/2`, raising on error."
       @spec evolve!(Character.t(), keyword()) :: Character.t()
-      def evolve!(character, opts \\ []), do: Character.evolve!(character, opts)
+      def evolve!(character, opts \\ []), do: character |> evolve(opts) |> Character.__unwrap__!("Evolution failed")
 
-      defoverridable new: 1,
+      defoverridable definition: 0,
+                     extensions: 0,
+                     defaults: 0,
+                     adapter: 0,
+                     adapter_opts: 0,
+                     new: 1,
                      new!: 1,
                      update: 2,
                      update!: 2,
