@@ -77,8 +77,8 @@ end
 # Create instance with defaults
 {:ok, alice} = MyApp.Characters.Alice.new()
 
-# Override top-level fields. Overrides replace whole fields: passing
-# `identity: %{role: "Editor"}` drops the default `background`.
+# Override specific fields. Nested maps are deep merged, so
+# `identity: %{role: "Editor"}` keeps the default `background`. Lists replace.
 {:ok, alice} = MyApp.Characters.Alice.new(%{name: "Alicia"})
 
 # Persist using configured adapter
@@ -96,7 +96,7 @@ The `use Jido.Character` macro generates these functions:
 
 | Function | Description |
 |----------|-------------|
-| `new/0`, `new/1` | Create instance with defaults merged (top-level fields) |
+| `new/0`, `new/1` | Create instance with overrides deep merged over defaults |
 | `new!/0`, `new!/1` | Same as `new`, raising on invalid data |
 | `update/2` | Update character immutably |
 | `update!/2` | Same as `update/2`, raising on invalid data |
@@ -106,7 +106,7 @@ The `use Jido.Character` macro generates these functions:
 | `save/1` | Persist via configured adapter |
 | `add_knowledge/2,3` | Add knowledge item(s) |
 | `add_instruction/2` | Add instruction(s) |
-| `add_memory/2,3` | Add memory entry |
+| `add_memory/2,3` | Add memory entry or entries |
 | `add_trait/2,3` | Add personality trait(s) |
 | `add_value/2` | Add personality value(s) |
 | `add_quirk/2` | Add personality quirk(s) |
@@ -118,11 +118,14 @@ The `use Jido.Character` macro generates these functions:
 | `extensions/0` | Return enabled extensions |
 | `adapter/0` | Return configured adapter |
 | `adapter_opts/0` | Return adapter options |
-| `renderer/0` | Return configured renderer |
+| `renderer/0` | Return the renderer in use (module, then global config, then default) |
 | `renderer_opts/0` | Return renderer options |
 
-All generated functions except `definition/0`, `defaults/0`, `extensions/0`,
-`adapter/0` and `adapter_opts/0` are `defoverridable` for customization.
+All generated functions are `defoverridable` for customization. The raising
+variants (`new!/1`, `update!/2`, `evolve!/2`) call the module's own `new/1`,
+`update/2` and `evolve/2`, so overriding those also changes them. The `add_*`
+helpers call `Jido.Character` directly; override them too if they need custom
+update logic.
 
 ## Pipe-Friendly Helpers
 

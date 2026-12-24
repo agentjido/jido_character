@@ -253,4 +253,19 @@ defmodule Jido.Character.EvolveTest do
       end
     end
   end
+
+  describe "defaults shared with the schema (#60)" do
+    test "an entry without importance or decay uses the schema defaults" do
+      entry = %{content: "Bare", timestamp: DateTime.utc_now()}
+      {:ok, char} = Character.new(%{name: "Bob"})
+      char = put_in(char, [Access.key(:memory)], %{entries: [entry]})
+
+      {:ok, evolved} = Character.evolve(char, days: 1, memory_prune_below: nil)
+
+      defaults = struct(Jido.Character.Schema.MemoryEntry)
+      [decayed] = evolved.memory.entries
+      assert_in_delta decayed.importance, defaults.importance * (1 - defaults.decay_rate), 1.0e-9
+      assert evolved.memory.capacity == struct(Jido.Character.Schema.Memory).capacity
+    end
+  end
 end

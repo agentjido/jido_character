@@ -191,4 +191,59 @@ defmodule Jido.Character.MacroTest do
 
   defp extract_text(%{text: text}), do: text
   defp extract_text(_), do: ""
+
+  describe "defaults and overrides (#55, #57, #58)" do
+    defmodule DeepDefaults do
+      @moduledoc false
+      use Jido.Character,
+        defaults: %{
+          name: "Deep",
+          identity: %{role: "Researcher", background: "Academic", facts: ["Has PhD"]}
+        }
+    end
+
+    defmodule Overriding do
+      @moduledoc false
+      use Jido.Character, defaults: %{name: "Over"}, adapter: SomeTestAdapter
+
+      def new(attrs), do: super(Map.put(attrs, :description, "from new/1"))
+      def update(char, attrs), do: super(char, Map.put(attrs, :description, "from update/2"))
+      def evolve(char, opts), do: {:ok, Map.put(char, :description, "from evolve/2 #{opts[:days]}")}
+      def adapter, do: Jido.Character.Persistence.Memory
+      def defaults, do: %{name: "Overridden"}
+    end
+
+    test "new/1 deep merges nested overrides over the defaults" do
+      {:ok, char} = DeepDefaults.new(%{identity: %{role: "Editor"}})
+
+      assert char.identity.role == "Editor"
+      assert char.identity.background == "Academic"
+      assert char.identity.facts == ["Has PhD"]
+    end
+
+    test "new/1 replaces default lists and accepts string keys" do
+      {:ok, char} = DeepDefaults.new(%{"identity" => %{"facts" => ["New fact"]}})
+
+      assert char.identity.facts == ["New fact"]
+      assert char.identity.background == "Academic"
+    end
+
+    test "raising variants go through the module's overridable functions" do
+      char = Overriding.new!(%{})
+      assert char.description == "from new/1"
+      assert char.name == "Overridden"
+
+      assert Overriding.update!(char, %{}).description == "from update/2"
+      assert Overriding.evolve!(char, days: 3).description == "from evolve/2 3"
+    end
+
+    test "new!/1 still raises ArgumentError on invalid data" do
+      assert_raise ArgumentError, ~r/^Invalid character: name:/, fn -> DeepDefaults.new!(%{name: 123}) end
+    end
+
+    test "definition accessors are overridable" do
+      assert Overriding.adapter() == Jido.Character.Persistence.Memory
+      assert Overriding.defaults() == %{name: "Overridden"}
+    end
+  end
 end

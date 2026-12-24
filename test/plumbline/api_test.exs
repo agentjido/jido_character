@@ -27,7 +27,8 @@ defmodule Jido.Character.PublicAPITest do
     @spec add_instruction(t(), String.t() | [String.t()]) :: {:error, errors()} | {:ok, t()}
     @spec add_knowledge(t(), String.t() | [String.t() | map()] | map(), keyword()) ::
             {:error, errors()} | {:ok, t()}
-    @spec add_memory(t(), String.t() | map(), keyword()) :: {:error, errors()} | {:ok, t()}
+    @spec add_memory(t(), String.t() | [String.t() | map()] | map(), keyword()) ::
+            {:error, errors()} | {:ok, t()}
     @spec add_quirk(t(), String.t() | [String.t()]) :: {:error, errors()} | {:ok, t()}
     @spec add_trait(t(), String.t() | [String.t() | map()] | map(), keyword()) ::
             {:error, errors()} | {:ok, t()}
