@@ -109,6 +109,7 @@ defmodule Jido.Character.HelpersTest do
       assert updated.memory.capacity == 100
     end
 
+    @tag requirement: "memory keeps only the newest entries within capacity"
     test "enforces memory capacity by dropping oldest entries" do
       {:ok, char} = Character.new(%{name: "Test", memory: %{capacity: 3}})
 
@@ -128,6 +129,7 @@ defmodule Jido.Character.HelpersTest do
       assert "Fourth" in contents
     end
 
+    @tag requirement: "memory keeps only the newest entries within capacity"
     test "drops multiple oldest entries when over capacity" do
       {:ok, char} = Character.new(%{name: "Test", memory: %{capacity: 2}})
 
@@ -269,6 +271,22 @@ defmodule Jido.Character.HelpersTest do
                %Jido.Character.Schema.Trait{name: "curious", intensity: 0.9},
                %Jido.Character.Schema.Trait{name: "patient", intensity: 0.2}
              ]
+    end
+  end
+
+  describe "helpers on nil sections" do
+    test "treat a nil section as empty", %{char: char} do
+      nil_section = &Map.put(char, &1, nil)
+
+      assert {:ok, %{identity: %{facts: ["Fact"]}}} = Character.add_fact(nil_section.(:identity), "Fact")
+      assert {:ok, %{personality: %{traits: ["calm"]}}} = Character.add_trait(nil_section.(:personality), "calm")
+      assert {:ok, %{voice: %{expressions: ["Hm"]}}} = Character.add_expression(nil_section.(:voice), "Hm")
+
+      assert {:ok, %{memory: %{entries: [%{content: "Saw"}], capacity: 100}}} =
+               Character.add_memory(nil_section.(:memory), "Saw")
+
+      no_identity = nil_section.(:identity)
+      assert {:ok, ^no_identity} = Character.evolve(no_identity, years: 1)
     end
   end
 end
