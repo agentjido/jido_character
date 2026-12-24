@@ -10,6 +10,7 @@ defmodule Jido.Character.NewValidateTest do
       assert parsed.id == "test-char"
     end
 
+    @tag requirement: "validation requires an id"
     test "missing id fails" do
       assert {:error, errors} = Character.validate(%{name: "Bob"})
       assert is_list(errors)
@@ -26,18 +27,21 @@ defmodule Jido.Character.NewValidateTest do
   end
 
   describe "new/0" do
+    @tag requirement: "new characters get an id, timestamps and version 1"
     test "creates character with generated id" do
       assert {:ok, char} = Character.new()
       assert is_binary(char.id)
       assert String.length(char.id) > 0
     end
 
+    @tag requirement: "new characters get an id, timestamps and version 1"
     test "sets created_at and updated_at" do
       {:ok, char} = Character.new()
       assert %DateTime{} = char.created_at
       assert %DateTime{} = char.updated_at
     end
 
+    @tag requirement: "new characters get an id, timestamps and version 1"
     test "sets version to 1" do
       {:ok, char} = Character.new()
       assert char.version == 1

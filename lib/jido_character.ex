@@ -38,7 +38,7 @@ defmodule Jido.Character do
   Functions returning `{:ok, t()} | {:error, errors()}` use Zoi validation errors.
   The `errors()` type is a list of `Zoi.Error.t()` structs with detailed information:
 
-      case Jido.Character.new(%{}) do
+      case Jido.Character.new(%{name: 123}) do
         {:ok, char} -> char
         {:error, errors} ->
           Enum.each(errors, fn error ->
@@ -84,19 +84,37 @@ defmodule Jido.Character do
 
   @type errors :: [Zoi.Error.t()]
 
-  alias Jido.Character.Schema
   alias Jido.Character.Renderer
+  alias Jido.Character.Schema
 
+  @doc """
+  Validates a character map against `Jido.Character.Schema.character/0`.
+
+  Returns the parsed character with schema defaults applied, such as
+  `version: 1`. Unlike `new/1`, it does not generate an `id` or timestamps.
+
+  ## Examples
+
+      {:ok, char} = Jido.Character.validate(%{id: "char-1", name: "Bob"})
+      {:error, _errors} = Jido.Character.validate(%{name: "Bob"})
+  """
   @spec validate(map()) :: {:ok, t()} | {:error, errors()}
   def validate(attrs) when is_map(attrs) do
-    schema = Schema.character()
-
-    case Zoi.parse(schema, attrs) do
-      {:ok, parsed} -> {:ok, parsed}
-      {:error, errors} -> {:error, errors}
-    end
+    Zoi.parse(Schema.character(), attrs)
   end
 
+  @doc """
+  Creates a new character from a map of attributes.
+
+  Generates a UUIDv7 `id` when none is given, sets `created_at` and
+  `updated_at`, starts `version` at 1 and validates the result. String keys
+  that match existing atoms are converted to atoms.
+
+  ## Examples
+
+      {:ok, bob} = Jido.Character.new(%{name: "Bob"})
+      {:error, _errors} = Jido.Character.new(%{name: 123})
+  """
   @spec new(map()) :: {:ok, t()} | {:error, errors()}
   def new(attrs \\ %{})
 
@@ -166,6 +184,18 @@ defmodule Jido.Character do
     Map.put_new(attrs, :version, 1)
   end
 
+  @doc """
+  Updates a character with new attributes.
+
+  Nested maps are deep merged, so `%{identity: %{role: "Guide"}}` keeps the
+  other identity fields. Lists are replaced, not appended. The `id` and
+  `created_at` are preserved, `version` is incremented and `updated_at` is
+  refreshed before the result is validated.
+
+  ## Examples
+
+      {:ok, bob} = Jido.Character.update(bob, %{identity: %{role: "Assistant"}})
+  """
   @spec update(t(), map()) :: {:ok, t()} | {:error, errors()}
   def update(%{} = character, %{} = attrs) do
     attrs = normalize_keys(attrs)
@@ -215,10 +245,10 @@ defmodule Jido.Character do
     Map.merge(map1, map2, fn _k, v1, v2 ->
       cond do
         is_struct(v1) and is_map(v2) and not is_struct(v2) ->
-          struct(v1.__struct__, deep_merge(Map.from_struct(v1), v2))
+          struct(v1.__struct__, deep_merge(Map.from_struct(v1), normalize_keys(v2)))
 
         is_map(v1) and is_map(v2) and not is_struct(v1) and not is_struct(v2) ->
-          deep_merge(v1, v2)
+          deep_merge(v1, normalize_keys(v2))
 
         true ->
           v2
@@ -244,10 +274,30 @@ defmodule Jido.Character do
     "#{prefix}: #{details}"
   end
 
+  @doc """
+  Renders a character to a `ReqLLM.Context` with one system message.
+
+  ## Options
+
+  - `:renderer` - module implementing `Jido.Character.Renderer`. Defaults to
+    the configured renderer, then `Jido.Character.Context.Renderer`.
+  - `:renderer_opts` - options passed to the renderer, merged over the
+    configured `renderer_opts`. Other keys are ignored.
+
+  ## Examples
+
+      context = Jido.Character.to_context(bob)
+      context = Jido.Character.to_context(bob, renderer: MyApp.CustomRenderer, renderer_opts: [format: :json])
+  """
   @spec to_context(t(), keyword()) :: ReqLLM.Context.t()
   def to_context(character, opts \\ [])
   def to_context(%{} = character, opts), do: Renderer.to_context(character, opts)
 
+  @doc """
+  Renders a character to a Markdown system prompt string.
+
+  Accepts the same options as `to_context/2`.
+  """
   @spec to_system_prompt(t(), keyword()) :: String.t()
   def to_system_prompt(character, opts \\ [])
   def to_system_prompt(%{} = character, opts), do: Renderer.to_system_prompt(character, opts)
@@ -358,7 +408,7 @@ defmodule Jido.Character do
   end
 
   defp append_memory_entry(character, entry) do
-    memory = Map.get(character, :memory, %{entries: [], capacity: 100})
+    memory = section(character, :memory)
     entries = Map.get(memory, :entries, [])
     capacity = Map.get(memory, :capacity, 100)
 
@@ -394,12 +444,11 @@ defmodule Jido.Character do
   def add_trait(character, trait, opts \\ [])
 
   def add_trait(character, trait, opts) when is_binary(trait) do
-    item = if intensity = opts[:intensity], do: %{name: trait, intensity: intensity}, else: trait
-    append_personality_field(character, :traits, [item])
+    add_trait(character, [trait], opts)
   end
 
   def add_trait(character, %{} = trait, _opts) do
-    append_personality_field(character, :traits, [trait])
+    append_nested(character, :personality, :traits, [trait])
   end
 
   def add_trait(character, traits, opts) when is_list(traits) do
@@ -412,7 +461,7 @@ defmodule Jido.Character do
           trait
       end)
 
-    append_personality_field(character, :traits, normalized)
+    append_nested(character, :personality, :traits, normalized)
   end
 
   @doc """
@@ -425,11 +474,11 @@ defmodule Jido.Character do
   """
   @spec add_value(t(), String.t() | [String.t()]) :: {:ok, t()} | {:error, errors()}
   def add_value(character, value) when is_binary(value) do
-    append_personality_field(character, :values, [value])
+    append_nested(character, :personality, :values, [value])
   end
 
   def add_value(character, values) when is_list(values) do
-    append_personality_field(character, :values, values)
+    append_nested(character, :personality, :values, values)
   end
 
   @doc """
@@ -442,11 +491,11 @@ defmodule Jido.Character do
   """
   @spec add_quirk(t(), String.t() | [String.t()]) :: {:ok, t()} | {:error, errors()}
   def add_quirk(character, quirk) when is_binary(quirk) do
-    append_personality_field(character, :quirks, [quirk])
+    append_nested(character, :personality, :quirks, [quirk])
   end
 
   def add_quirk(character, quirks) when is_list(quirks) do
-    append_personality_field(character, :quirks, quirks)
+    append_nested(character, :personality, :quirks, quirks)
   end
 
   @doc """
@@ -459,11 +508,11 @@ defmodule Jido.Character do
   """
   @spec add_expression(t(), String.t() | [String.t()]) :: {:ok, t()} | {:error, errors()}
   def add_expression(character, expression) when is_binary(expression) do
-    append_voice_field(character, :expressions, [expression])
+    append_nested(character, :voice, :expressions, [expression])
   end
 
   def add_expression(character, expressions) when is_list(expressions) do
-    append_voice_field(character, :expressions, expressions)
+    append_nested(character, :voice, :expressions, expressions)
   end
 
   @doc """
@@ -476,11 +525,11 @@ defmodule Jido.Character do
   """
   @spec add_fact(t(), String.t() | [String.t()]) :: {:ok, t()} | {:error, errors()}
   def add_fact(character, fact) when is_binary(fact) do
-    append_identity_field(character, :facts, [fact])
+    append_nested(character, :identity, :facts, [fact])
   end
 
   def add_fact(character, facts) when is_list(facts) do
-    append_identity_field(character, :facts, facts)
+    append_nested(character, :identity, :facts, facts)
   end
 
   # ---------------------------------------------------------------------------
@@ -495,26 +544,14 @@ defmodule Jido.Character do
     update(character, %{field => existing ++ items})
   end
 
-  defp append_personality_field(character, field, items) do
-    personality = Map.get(character, :personality, %{})
-    existing = Map.get(personality, field, [])
-    updated_personality = Map.put(personality, field, existing ++ items)
-    update(character, %{personality: updated_personality})
+  defp append_nested(character, parent, field, items) do
+    section = section(character, parent)
+    existing = Map.get(section, field, [])
+    update(character, %{parent => Map.put(section, field, existing ++ items)})
   end
 
-  defp append_voice_field(character, field, items) do
-    voice = Map.get(character, :voice, %{})
-    existing = Map.get(voice, field, [])
-    updated_voice = Map.put(voice, field, existing ++ items)
-    update(character, %{voice: updated_voice})
-  end
-
-  defp append_identity_field(character, field, items) do
-    identity = Map.get(character, :identity, %{})
-    existing = Map.get(identity, field, [])
-    updated_identity = Map.put(identity, field, existing ++ items)
-    update(character, %{identity: updated_identity})
-  end
+  # A section can be absent or nil; both mean empty.
+  defp section(character, key), do: Map.get(character, key) || %{}
 
   # ---------------------------------------------------------------------------
   # Evolution
@@ -524,6 +561,8 @@ defmodule Jido.Character do
   Evolve a character over a period of simulated time.
 
   Time is relative: pass the delta since the last evolution call.
+  Ages advance by whole years within each call, and remainders are not
+  carried over, so `evolve(char, days: 200)` twice leaves the age unchanged.
 
   ## Options
 
@@ -593,7 +632,7 @@ defmodule Jido.Character do
   defp maybe_put_evolved_age(attrs, _character, _total_days, false), do: attrs
 
   defp maybe_put_evolved_age(attrs, character, total_days, true) do
-    identity = Map.get(character, :identity, %{})
+    identity = section(character, :identity)
 
     case Map.get(identity, :age) do
       age when is_integer(age) ->
@@ -614,7 +653,7 @@ defmodule Jido.Character do
   defp maybe_put_evolved_memory(attrs, _character, _total_days, false, _opts), do: attrs
 
   defp maybe_put_evolved_memory(attrs, character, total_days, true, opts) do
-    memory = Map.get(character, :memory, %{entries: [], capacity: 100})
+    memory = section(character, :memory)
     entries = Map.get(memory, :entries, [])
 
     if entries == [] do
@@ -664,6 +703,9 @@ defmodule Jido.Character do
         renderer: Keyword.get(opts, :renderer, Jido.Character.Context.Renderer),
         renderer_opts: Keyword.get(opts, :renderer_opts, [])
       }
+
+      # Only options the module sets outrank the global renderer config.
+      @jido_character_render_opts Keyword.take(opts, [:renderer, :renderer_opts])
 
       @doc "Return this character module's definition."
       @spec definition() :: Definition.t()
@@ -722,25 +764,13 @@ defmodule Jido.Character do
       @doc "Render this character to LLM context."
       @spec to_context(Character.t(), keyword()) :: ReqLLM.Context.t()
       def to_context(character, opts \\ []) do
-        module_opts = [
-          renderer: @jido_character_definition.renderer,
-          renderer_opts: @jido_character_definition.renderer_opts
-        ]
-
-        merged_opts = Keyword.merge(module_opts, opts)
-        Character.to_context(character, merged_opts)
+        Character.to_context(character, Keyword.merge(@jido_character_render_opts, opts))
       end
 
       @doc "Render this character to a system prompt string."
       @spec to_system_prompt(Character.t(), keyword()) :: String.t()
       def to_system_prompt(character, opts \\ []) do
-        module_opts = [
-          renderer: @jido_character_definition.renderer,
-          renderer_opts: @jido_character_definition.renderer_opts
-        ]
-
-        merged_opts = Keyword.merge(module_opts, opts)
-        Character.to_system_prompt(character, merged_opts)
+        Character.to_system_prompt(character, Keyword.merge(@jido_character_render_opts, opts))
       end
 
       @doc "Persist this character using the configured adapter."

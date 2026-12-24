@@ -15,19 +15,22 @@ defmodule Jido.Character.Persistence.Memory do
 
   @table __MODULE__
 
+  # Matching `__struct__` instead of `%Definition{}` avoids an export dependency
+  # on Definition, which names this module as its default adapter at compile time.
+
   @impl true
-  def save(%Definition{} = defn, %{id: id} = char) when is_binary(id) do
+  def save(%{__struct__: Definition} = defn, %{id: id} = char) when is_binary(id) do
     ensure_table()
     true = :ets.insert(@table, {{defn.module, id}, char})
     {:ok, char}
   end
 
-  def save(%Definition{} = defn, %{"id" => id} = char) do
+  def save(%{__struct__: Definition} = defn, %{"id" => id} = char) do
     save(defn, Map.put(char, :id, id))
   end
 
   @impl true
-  def get(%Definition{} = defn, id) when is_binary(id) do
+  def get(%{__struct__: Definition} = defn, id) when is_binary(id) do
     ensure_table()
 
     case :ets.lookup(@table, {defn.module, id}) do
@@ -37,13 +40,14 @@ defmodule Jido.Character.Persistence.Memory do
   end
 
   @impl true
-  def delete(%Definition{} = defn, id) when is_binary(id) do
+  def delete(%{__struct__: Definition} = defn, id) when is_binary(id) do
     ensure_table()
     :ets.delete(@table, {defn.module, id})
     :ok
   end
 
   @doc "Clear all characters from memory. Useful for testing."
+  @spec clear_all() :: :ok
   def clear_all do
     ensure_table()
     :ets.delete_all_objects(@table)

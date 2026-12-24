@@ -51,7 +51,7 @@ defmodule Jido.Character.MixProject do
         "GitHub" => @source_url,
         "Website" => "https://agentjido.xyz"
       },
-      files: ~w(lib .formatter.exs mix.exs README.md LICENSE CHANGELOG.md CONTRIBUTING.md AGENTS.md)
+      files: ~w(lib .formatter.exs mix.exs README.md LICENSE CHANGELOG.md CONTRIBUTING.md AGENTS.md usage-rules.md)
     ]
   end
 
@@ -82,7 +82,8 @@ defmodule Jido.Character.MixProject do
         ],
         Rendering: [
           Jido.Character.Renderer,
-          Jido.Character.Context.Renderer
+          Jido.Character.Context.Renderer,
+          Jido.Character.Ontology.Renderer
         ],
         Persistence: [
           Jido.Character.Persistence.Adapter,
@@ -112,6 +113,11 @@ defmodule Jido.Character.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
+  # Plumbline requires Elixir 1.20. Keep it in the lock on older versions.
+  defp plumbline_envs do
+    if Version.match?(System.version(), "~> 1.20"), do: [:dev, :test], else: []
+  end
+
   defp deps do
     [
       # Runtime dependencies
@@ -127,7 +133,9 @@ defmodule Jido.Character.MixProject do
       {:excoveralls, "~> 0.18", only: [:dev, :test]},
       {:git_hooks, "~> 0.8", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
-      {:stream_data, "~> 1.0", only: [:dev, :test]}
+      {:stream_data, "~> 1.0", only: [:dev, :test]},
+      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
+      {:ex_dna, "~> 1.6", only: [:dev, :test], runtime: false}
     ]
   end
 

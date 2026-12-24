@@ -2,8 +2,8 @@ defmodule Jido.Character.IntegrationTest do
   use ExUnit.Case, async: false
 
   alias Jido.Character
-  alias Jido.Character.Test.AliceAssistant
   alias Jido.Character.Persistence.Memory
+  alias Jido.Character.Test.AliceAssistant
 
   setup do
     Memory.clear_all()

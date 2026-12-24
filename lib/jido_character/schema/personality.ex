@@ -25,14 +25,18 @@ defmodule Jido.Character.Schema.Personality do
   defstruct Zoi.Struct.struct_fields(@schema)
 
   @doc "Returns the Zoi schema for Personality"
+  @spec schema() :: Zoi.schema()
   def schema, do: @schema
 
   @doc "Returns the trait schema (string or Trait struct)"
+  @spec trait_schema() :: Zoi.schema()
   def trait_schema, do: @trait_schema
 
+  @doc "Builds a `Personality` struct from `attrs`, applying defaults and validating with `schema/0`."
   @spec new(map()) :: {:ok, t()} | {:error, term()}
   def new(attrs \\ %{}), do: Zoi.parse(@schema, attrs)
 
+  @doc "Same as `new/1`, but returns the struct and raises `ArgumentError` on invalid input."
   @spec new!(map()) :: t()
   def new!(attrs \\ %{}) do
     case new(attrs) do

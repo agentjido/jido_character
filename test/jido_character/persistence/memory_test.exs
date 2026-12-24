@@ -18,6 +18,13 @@ defmodule Jido.Character.Persistence.MemoryTest do
       assert saved.id == "test-1"
     end
 
+    test "saves a map with a string id under that id" do
+      defn = SimpleCharacter.definition()
+
+      assert {:ok, %{"id" => "str-1", id: "str-1"}} = Memory.save(defn, %{"id" => "str-1", "name" => "S"})
+      assert {:ok, %{"name" => "S"}} = Memory.get(defn, "str-1")
+    end
+
     test "overwrites existing character with same id" do
       {:ok, char} = SimpleCharacter.new(%{id: "test-2", name: "First"})
       defn = SimpleCharacter.definition()

@@ -292,11 +292,11 @@ defmodule Jido.Character.Ontology.Renderer do
       | triples
     ]
 
-    triples = add_literal_triple(triples, identity_uri, "#{ns}age", get_field(identity, :age))
-    triples = add_literal_triple(triples, identity_uri, "#{ns}role", get_field(identity, :role))
-    triples = add_literal_triple(triples, identity_uri, "#{ns}background", get_field(identity, :background))
+    triples = add_literal_triple(triples, identity_uri, "#{ns}age", Map.get(identity, :age))
+    triples = add_literal_triple(triples, identity_uri, "#{ns}role", Map.get(identity, :role))
+    triples = add_literal_triple(triples, identity_uri, "#{ns}background", Map.get(identity, :background))
 
-    facts = get_field(identity, :facts, [])
+    facts = Map.get(identity, :facts, [])
 
     Enum.reduce(facts, triples, fn fact, acc ->
       add_literal_triple(acc, identity_uri, "#{ns}fact", fact)
@@ -314,7 +314,7 @@ defmodule Jido.Character.Ontology.Renderer do
       | triples
     ]
 
-    traits = get_field(personality, :traits, [])
+    traits = Map.get(personality, :traits, [])
 
     triples =
       traits
@@ -323,14 +323,14 @@ defmodule Jido.Character.Ontology.Renderer do
         add_trait_triples(acc, personality_uri, trait, idx, ns)
       end)
 
-    values = get_field(personality, :values, [])
+    values = Map.get(personality, :values, [])
 
     triples =
       Enum.reduce(values, triples, fn value, acc ->
         add_literal_triple(acc, personality_uri, "#{ns}value", value)
       end)
 
-    quirks = get_field(personality, :quirks, [])
+    quirks = Map.get(personality, :quirks, [])
 
     Enum.reduce(quirks, triples, fn quirk, acc ->
       add_literal_triple(acc, personality_uri, "#{ns}quirk", quirk)
@@ -350,8 +350,8 @@ defmodule Jido.Character.Ontology.Renderer do
 
   defp add_trait_triples(triples, personality_uri, trait, idx, ns) when is_map(trait) do
     trait_uri = "#{personality_uri}/trait/#{idx}"
-    name = get_field(trait, :name)
-    intensity = get_field(trait, :intensity)
+    name = Map.get(trait, :name)
+    intensity = Map.get(trait, :intensity)
 
     triples = [
       {trait_uri, "#{@rdf_ns}type", "#{ns}Trait"},
@@ -374,14 +374,14 @@ defmodule Jido.Character.Ontology.Renderer do
       | triples
     ]
 
-    tone = get_field(voice, :tone)
+    tone = Map.get(voice, :tone)
     triples = add_literal_triple(triples, voice_uri, "#{ns}tone", tone && to_string(tone))
-    triples = add_literal_triple(triples, voice_uri, "#{ns}style", get_field(voice, :style))
+    triples = add_literal_triple(triples, voice_uri, "#{ns}style", Map.get(voice, :style))
 
-    vocabulary = get_field(voice, :vocabulary)
+    vocabulary = Map.get(voice, :vocabulary)
     triples = add_literal_triple(triples, voice_uri, "#{ns}vocabulary", vocabulary && to_string(vocabulary))
 
-    expressions = get_field(voice, :expressions, [])
+    expressions = Map.get(voice, :expressions, [])
 
     Enum.reduce(expressions, triples, fn expr, acc ->
       add_literal_triple(acc, voice_uri, "#{ns}expression", expr)
@@ -399,9 +399,9 @@ defmodule Jido.Character.Ontology.Renderer do
       | triples
     ]
 
-    triples = add_literal_triple(triples, memory_uri, "#{ns}capacity", get_field(memory, :capacity))
+    triples = add_literal_triple(triples, memory_uri, "#{ns}capacity", Map.get(memory, :capacity))
 
-    entries = get_field(memory, :entries, [])
+    entries = Map.get(memory, :entries, [])
 
     entries
     |> Enum.with_index()
@@ -419,12 +419,12 @@ defmodule Jido.Character.Ontology.Renderer do
       | triples
     ]
 
-    triples = add_literal_triple(triples, entry_uri, "#{ns}content", get_field(entry, :content))
-    triples = add_literal_triple(triples, entry_uri, "#{ns}importance", get_field(entry, :importance))
-    triples = add_literal_triple(triples, entry_uri, "#{ns}decayRate", get_field(entry, :decay_rate))
-    triples = add_literal_triple(triples, entry_uri, "#{ns}category", get_field(entry, :category))
+    triples = add_literal_triple(triples, entry_uri, "#{ns}content", Map.get(entry, :content))
+    triples = add_literal_triple(triples, entry_uri, "#{ns}importance", Map.get(entry, :importance))
+    triples = add_literal_triple(triples, entry_uri, "#{ns}decayRate", Map.get(entry, :decay_rate))
+    triples = add_literal_triple(triples, entry_uri, "#{ns}category", Map.get(entry, :category))
 
-    timestamp = get_field(entry, :timestamp)
+    timestamp = Map.get(entry, :timestamp)
 
     if timestamp do
       add_literal_triple(triples, entry_uri, "#{ns}timestamp", DateTime.to_iso8601(timestamp))
@@ -447,9 +447,9 @@ defmodule Jido.Character.Ontology.Renderer do
         | acc
       ]
 
-      acc = add_literal_triple(acc, item_uri, "#{ns}knowledgeContent", get_field(item, :content))
-      acc = add_literal_triple(acc, item_uri, "#{ns}knowledgeCategory", get_field(item, :category))
-      add_literal_triple(acc, item_uri, "#{ns}knowledgeImportance", get_field(item, :importance))
+      acc = add_literal_triple(acc, item_uri, "#{ns}knowledgeContent", Map.get(item, :content))
+      acc = add_literal_triple(acc, item_uri, "#{ns}knowledgeCategory", Map.get(item, :category))
+      add_literal_triple(acc, item_uri, "#{ns}knowledgeImportance", Map.get(item, :importance))
     end)
   end
 
@@ -591,11 +591,11 @@ defmodule Jido.Character.Ontology.Renderer do
 
   defp add_identity_jsonld(data, identity) do
     identity_data = %{"@type" => "Identity"}
-    identity_data = put_if_present(identity_data, "age", get_field(identity, :age))
-    identity_data = put_if_present(identity_data, "role", get_field(identity, :role))
-    identity_data = put_if_present(identity_data, "background", get_field(identity, :background))
+    identity_data = put_if_present(identity_data, "age", Map.get(identity, :age))
+    identity_data = put_if_present(identity_data, "role", Map.get(identity, :role))
+    identity_data = put_if_present(identity_data, "background", Map.get(identity, :background))
 
-    facts = get_field(identity, :facts, [])
+    facts = Map.get(identity, :facts, [])
     identity_data = if facts != [], do: Map.put(identity_data, "facts", facts), else: identity_data
 
     Map.put(data, "identity", identity_data)
@@ -606,7 +606,7 @@ defmodule Jido.Character.Ontology.Renderer do
   defp add_personality_jsonld(data, personality) do
     personality_data = %{"@type" => "Personality"}
 
-    traits = get_field(personality, :traits, [])
+    traits = Map.get(personality, :traits, [])
 
     trait_data =
       Enum.map(traits, fn
@@ -616,17 +616,17 @@ defmodule Jido.Character.Ontology.Renderer do
         trait when is_map(trait) ->
           %{
             "@type" => "Trait",
-            "name" => get_field(trait, :name),
-            "intensity" => get_field(trait, :intensity)
+            "name" => Map.get(trait, :name),
+            "intensity" => Map.get(trait, :intensity)
           }
       end)
 
     personality_data = if trait_data != [], do: Map.put(personality_data, "traits", trait_data), else: personality_data
 
-    values = get_field(personality, :values, [])
+    values = Map.get(personality, :values, [])
     personality_data = if values != [], do: Map.put(personality_data, "values", values), else: personality_data
 
-    quirks = get_field(personality, :quirks, [])
+    quirks = Map.get(personality, :quirks, [])
     personality_data = if quirks != [], do: Map.put(personality_data, "quirks", quirks), else: personality_data
 
     Map.put(data, "personality", personality_data)
@@ -636,13 +636,13 @@ defmodule Jido.Character.Ontology.Renderer do
 
   defp add_voice_jsonld(data, voice) do
     voice_data = %{"@type" => "Voice"}
-    tone = get_field(voice, :tone)
+    tone = Map.get(voice, :tone)
     voice_data = put_if_present(voice_data, "tone", tone && to_string(tone))
-    voice_data = put_if_present(voice_data, "style", get_field(voice, :style))
-    vocabulary = get_field(voice, :vocabulary)
+    voice_data = put_if_present(voice_data, "style", Map.get(voice, :style))
+    vocabulary = Map.get(voice, :vocabulary)
     voice_data = put_if_present(voice_data, "vocabulary", vocabulary && to_string(vocabulary))
 
-    expressions = get_field(voice, :expressions, [])
+    expressions = Map.get(voice, :expressions, [])
     voice_data = if expressions != [], do: Map.put(voice_data, "expressions", expressions), else: voice_data
 
     Map.put(data, "voice", voice_data)
@@ -652,19 +652,19 @@ defmodule Jido.Character.Ontology.Renderer do
 
   defp add_memory_jsonld(data, memory) do
     memory_data = %{"@type" => "Memory"}
-    memory_data = put_if_present(memory_data, "capacity", get_field(memory, :capacity))
+    memory_data = put_if_present(memory_data, "capacity", Map.get(memory, :capacity))
 
-    entries = get_field(memory, :entries, [])
+    entries = Map.get(memory, :entries, [])
 
     entry_data =
       Enum.map(entries, fn entry ->
         entry_map = %{"@type" => "MemoryEntry"}
-        entry_map = put_if_present(entry_map, "content", get_field(entry, :content))
-        entry_map = put_if_present(entry_map, "importance", get_field(entry, :importance))
-        entry_map = put_if_present(entry_map, "decayRate", get_field(entry, :decay_rate))
-        entry_map = put_if_present(entry_map, "category", get_field(entry, :category))
+        entry_map = put_if_present(entry_map, "content", Map.get(entry, :content))
+        entry_map = put_if_present(entry_map, "importance", Map.get(entry, :importance))
+        entry_map = put_if_present(entry_map, "decayRate", Map.get(entry, :decay_rate))
+        entry_map = put_if_present(entry_map, "category", Map.get(entry, :category))
 
-        timestamp = get_field(entry, :timestamp)
+        timestamp = Map.get(entry, :timestamp)
 
         if timestamp do
           Map.put(entry_map, "timestamp", DateTime.to_iso8601(timestamp))
@@ -684,9 +684,9 @@ defmodule Jido.Character.Ontology.Renderer do
     knowledge_data =
       Enum.map(knowledge, fn item ->
         item_map = %{"@type" => "KnowledgeItem"}
-        item_map = put_if_present(item_map, "content", get_field(item, :content))
-        item_map = put_if_present(item_map, "category", get_field(item, :category))
-        put_if_present(item_map, "importance", get_field(item, :importance))
+        item_map = put_if_present(item_map, "content", Map.get(item, :content))
+        item_map = put_if_present(item_map, "category", Map.get(item, :category))
+        put_if_present(item_map, "importance", Map.get(item, :importance))
       end)
 
     Map.put(data, "knowledge", knowledge_data)
@@ -695,16 +695,6 @@ defmodule Jido.Character.Ontology.Renderer do
   # ---------------------------------------------------------------------------
   # Helpers
   # ---------------------------------------------------------------------------
-
-  defp get_field(map_or_struct, key, default \\ nil)
-
-  defp get_field(%{__struct__: _} = struct, key, default) do
-    Map.get(struct, key, default)
-  end
-
-  defp get_field(map, key, default) when is_map(map) do
-    Map.get(map, key, default)
-  end
 
   defp put_if_present(map, _key, nil), do: map
   defp put_if_present(map, key, value), do: Map.put(map, key, value)

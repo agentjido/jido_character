@@ -18,11 +18,14 @@ defmodule Jido.Character.Schema.Memory do
   defstruct Zoi.Struct.struct_fields(@schema)
 
   @doc "Returns the Zoi schema for Memory"
+  @spec schema() :: Zoi.schema()
   def schema, do: @schema
 
+  @doc "Builds a `Memory` struct from `attrs`, applying defaults and validating with `schema/0`."
   @spec new(map()) :: {:ok, t()} | {:error, term()}
   def new(attrs \\ %{}), do: Zoi.parse(@schema, attrs)
 
+  @doc "Same as `new/1`, but returns the struct and raises `ArgumentError` on invalid input."
   @spec new!(map()) :: t()
   def new!(attrs \\ %{}) do
     case new(attrs) do

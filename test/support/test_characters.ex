@@ -13,6 +13,7 @@ defmodule SomeTestAdapter do
 end
 
 defmodule Jido.Character.Test.SimpleCharacter do
+  @moduledoc false
   use Jido.Character,
     defaults: %{
       name: "Simple",
@@ -21,6 +22,7 @@ defmodule Jido.Character.Test.SimpleCharacter do
 end
 
 defmodule Jido.Character.Test.ConfiguredCharacter do
+  @moduledoc false
   use Jido.Character,
     extensions: [:memory, :goals],
     defaults: %{
@@ -49,6 +51,7 @@ defmodule SomeTestRenderer do
 end
 
 defmodule Jido.Character.Test.CustomRendererCharacter do
+  @moduledoc false
   use Jido.Character,
     defaults: %{name: "CustomRendered"},
     renderer: SomeTestRenderer,
