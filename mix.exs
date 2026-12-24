@@ -134,7 +134,8 @@ defmodule Jido.Character.MixProject do
       {:git_hooks, "~> 0.8", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: :dev, runtime: false},
       {:stream_data, "~> 1.0", only: [:dev, :test]},
-      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false}
+      {:plumbline, "1.0.0-rc.1", only: plumbline_envs(), runtime: false},
+      {:ex_dna, "~> 1.6", only: [:dev, :test], runtime: false}
     ]
   end
 
