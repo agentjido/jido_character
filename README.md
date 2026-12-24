@@ -21,7 +21,7 @@ Extensible character definition and context rendering for AI agents. Define comp
 ```elixir
 def deps do
   [
-    {:jido_character, "~> 0.1.0"}
+    {:jido_character, "~> 1.0"}
   ]
 end
 ```
@@ -77,7 +77,8 @@ end
 # Create instance with defaults
 {:ok, alice} = MyApp.Characters.Alice.new()
 
-# Override specific fields
+# Override top-level fields. Overrides replace whole fields: passing
+# `identity: %{role: "Editor"}` drops the default `background`.
 {:ok, alice} = MyApp.Characters.Alice.new(%{name: "Alicia"})
 
 # Persist using configured adapter
@@ -95,8 +96,10 @@ The `use Jido.Character` macro generates these functions:
 
 | Function | Description |
 |----------|-------------|
-| `new/0`, `new/1` | Create instance with defaults merged |
+| `new/0`, `new/1` | Create instance with defaults merged (top-level fields) |
+| `new!/0`, `new!/1` | Same as `new`, raising on invalid data |
 | `update/2` | Update character immutably |
+| `update!/2` | Same as `update/2`, raising on invalid data |
 | `validate/1` | Validate character attributes |
 | `to_context/1,2` | Render to `ReqLLM.Context` |
 | `to_system_prompt/1,2` | Render to system prompt string |
@@ -109,6 +112,7 @@ The `use Jido.Character` macro generates these functions:
 | `add_quirk/2` | Add personality quirk(s) |
 | `add_expression/2` | Add voice expression(s) |
 | `add_fact/2` | Add identity fact(s) |
+| `evolve/1,2`, `evolve!/1,2` | Advance simulated time (aging, memory decay) |
 | `definition/0` | Return module configuration |
 | `defaults/0` | Return default attributes |
 | `extensions/0` | Return enabled extensions |
@@ -117,7 +121,8 @@ The `use Jido.Character` macro generates these functions:
 | `renderer/0` | Return configured renderer |
 | `renderer_opts/0` | Return renderer options |
 
-All generated functions are `defoverridable` for customization.
+All generated functions except `definition/0`, `defaults/0`, `extensions/0`,
+`adapter/0` and `adapter_opts/0` are `defoverridable` for customization.
 
 ## Pipe-Friendly Helpers
 
@@ -168,7 +173,7 @@ defmodule MyApp.JSONRenderer do
   def to_system_prompt(character, _opts) do
     Jason.encode!(%{
       name: character.name,
-      role: get_in(character, [:identity, :role]),
+      role: character[:identity] && character.identity.role,
       instructions: Map.get(character, :instructions, [])
     })
   end
@@ -233,6 +238,7 @@ Characters integrate seamlessly with ReqLLM for LLM interactions:
 context = Jido.Character.to_context(character)
 
 # Add user message and generate response
+# Needs ANTHROPIC_API_KEY (or another provider key) as described in the ReqLLM docs
 {:ok, response} = ReqLLM.generate_text(
   "anthropic:claude-haiku-4-5",
   ReqLLM.Context.add_user(context, "Explain recursion in Elixir")
@@ -329,9 +335,18 @@ Effective importance decreases over time: `effective = importance × (1 - decay_
 
 | Scenario | Importance | Decay | After 7 Days | After 30 Days |
 |----------|------------|-------|--------------|---------------|
-| Important conversation | 0.9 | 0.02 | 0.78 | 0.45 |
+| Important conversation | 0.9 | 0.02 | 0.78 | 0.49 |
 | Casual chat | 0.3 | 0.2 | 0.06 | ~0 |
 | Traumatic event | 1.0 | 0.0 | 1.0 | 1.0 |
+
+Memories decay only when you call `Jido.Character.evolve/2` with the time
+that has passed. Entries whose importance falls below `memory_prune_below`
+(default 0.05) are removed:
+
+```elixir
+# A week later: decay memories and age an integer identity.age by whole years
+{:ok, char} = Jido.Character.evolve(char, days: 7)
+```
 
 ### Knowledge
 
@@ -409,8 +424,8 @@ defmodule MyApp.PostgresAdapter do
 
   @impl true
   def get(definition, id) do
-    # Retrieve from PostgreSQL
-    {:ok, character}
+    # Retrieve from PostgreSQL; return {:error, :not_found} when absent
+    {:error, :not_found}
   end
 
   @impl true
@@ -418,14 +433,21 @@ defmodule MyApp.PostgresAdapter do
     # Delete from PostgreSQL
     :ok
   end
-
-  @impl true
-  def list(definition, opts \\ []) do
-    # List characters
-    {:ok, []}
-  end
 end
 ```
+
+## Semantic Web Export
+
+`Jido.Character.Ontology.Renderer` exports characters for knowledge graphs:
+
+```elixir
+owl = Jido.Character.Ontology.Renderer.to_owl()                       # OWL schema (RDF/XML)
+rdf = Jido.Character.Ontology.Renderer.to_rdf(char)                   # N-Triples
+ttl = Jido.Character.Ontology.Renderer.to_rdf(char, format: :turtle)  # Turtle
+map = Jido.Character.Ontology.Renderer.to_jsonld(char)                # JSON-LD map
+```
+
+Pass `namespace: "https://example.com/ns#"` to use your own vocabulary.
 
 ## API Reference
 
@@ -457,7 +479,9 @@ Module configuration for `use Jido.Character`:
   extensions: [],                   # Enabled extensions
   defaults: %{name: "Alice"},      # Default attributes
   adapter: Jido.Character.Persistence.Memory,
-  adapter_opts: []
+  adapter_opts: [],
+  renderer: Jido.Character.Context.Renderer,
+  renderer_opts: []
 }
 ```
 
@@ -479,11 +503,11 @@ mix docs
 
 ## Roadmap
 
-- **Phase 1** ✅ Foundation (current) — Zoi schemas, `use` macro, direct API, Memory adapter
-- **Phase 2** 🔜 Extensions — Extension behaviour, Memory/Relationships/Goals extensions
-- **Phase 3** 🔜 Persistence — ETS adapter, per-module adapter config, version history
-- **Phase 4** 🔜 Polish — Guides, property-based tests, examples
-- **Phase 5** 🔜 Release — Hex.pm publication
+- **Phase 1** ✅ Foundation — Zoi schemas, `use` macro, direct API, ETS Memory adapter, per-module adapter config
+- **Phase 2** ✅ Release — Hex.pm publication (1.0.0)
+- **Phase 3** 🔜 Extensions — Extension behaviour, Memory/Relationships/Goals extensions
+- **Phase 4** 🔜 Persistence — version history
+- **Phase 5** 🔜 Polish — Guides, property-based tests, examples
 
 ## Local Documentation
 

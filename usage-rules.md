@@ -26,9 +26,10 @@ Rules for agents and developers writing code that uses `jido_character`.
 
 ## Use helpers to append to lists
 
-- `add_knowledge/3`, `add_instruction/2`, `add_memory/3`, `add_trait/3`,
-  `add_value/2`, `add_quirk/2`, `add_expression/2` and `add_fact/2` append
-  instead of replacing. Each accepts a string or a list.
+- `add_knowledge/3`, `add_instruction/2`, `add_trait/3`, `add_value/2`,
+  `add_quirk/2`, `add_expression/2` and `add_fact/2` append instead of
+  replacing. Each accepts a string or a list.
+- `add_memory/3` takes one entry, as a string or a map. Call it once per entry.
 - `add_memory/3` drops the oldest entries when the memory `capacity`
   (default 100) is exceeded.
 - Schema limits still apply after appending, for example at most 10 traits,
