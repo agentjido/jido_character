@@ -230,4 +230,27 @@ defmodule Jido.Character.EvolveTest do
       assert evolved.identity.age == 27
     end
   end
+
+  describe "evolve/2 without decay" do
+    test "returns the same character when no memory changes" do
+      {:ok, char} =
+        Character.new(%{
+          name: "Bob",
+          memory: %{entries: [%{content: "Fixed", importance: 0.5, decay_rate: 0.0}]}
+        })
+
+      assert {:ok, ^char} = Character.evolve(char, days: 3, age?: false)
+    end
+  end
+
+  describe "evolve!/2 failures" do
+    test "raises when the evolved character is invalid" do
+      {:ok, char} = Character.new(%{name: "Bob", identity: %{age: 30}})
+      broken = Map.put(char, :name, String.duplicate("x", 101))
+
+      assert_raise ArgumentError, ~r/^Evolution failed: name:/, fn ->
+        Character.evolve!(broken, years: 1)
+      end
+    end
+  end
 end

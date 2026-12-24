@@ -564,4 +564,29 @@ defmodule Jido.Character.SchemaTest do
       assert is_map(Schema.Personality.trait_schema())
     end
   end
+
+  describe "component schema accessors" do
+    test "each accessor validates its own component" do
+      assert {:ok, %Schema.Identity{role: "Guide"}} = Zoi.parse(Schema.identity(), %{role: "Guide"})
+      assert {:ok, %Schema.Personality{values: ["care"]}} = Zoi.parse(Schema.personality(), %{values: ["care"]})
+      assert {:ok, %Schema.Voice{tone: :warm}} = Zoi.parse(Schema.voice(), %{tone: :warm})
+      assert {:ok, %Schema.Memory{capacity: 3}} = Zoi.parse(Schema.memory(), %{capacity: 3})
+      assert {:ok, %Schema.MemoryEntry{content: "m"}} = Zoi.parse(Schema.memory_entry(), %{content: "m"})
+      assert {:ok, %Schema.KnowledgeItem{content: "k"}} = Zoi.parse(Schema.knowledge_item(), %{content: "k"})
+      assert {:ok, %Schema.Trait{name: "bold"}} = Zoi.parse(Schema.trait_struct(), %{name: "bold"})
+    end
+
+    test "trait/0 accepts a plain string or a trait map" do
+      assert {:ok, "bold"} = Zoi.parse(Schema.trait(), "bold")
+      assert {:ok, %Schema.Trait{name: "bold", intensity: 0.5}} = Zoi.parse(Schema.trait(), %{name: "bold"})
+      assert {:error, _} = Zoi.parse(Schema.trait_struct(), "bold")
+    end
+
+    test "component new!/0 builds the defaults" do
+      assert %Schema.Identity{age: nil, facts: []} = Schema.Identity.new!()
+      assert %Schema.Memory{entries: [], capacity: 100} = Schema.Memory.new!()
+      assert %Schema.Personality{traits: [], values: [], quirks: []} = Schema.Personality.new!()
+      assert %Schema.Voice{tone: :casual, expressions: []} = Schema.Voice.new!()
+    end
+  end
 end

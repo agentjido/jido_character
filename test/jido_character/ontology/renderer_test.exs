@@ -244,6 +244,123 @@ defmodule Jido.Character.Ontology.RendererTest do
     end
   end
 
+  describe "literal encoding" do
+    setup do
+      {:ok, char} =
+        Jido.Character.new(%{
+          id: "lit",
+          name: ~s(Say "hi"\nthen \\ leave),
+          memory: %{
+            capacity: 50,
+            entries: [
+              %{
+                content: "Met the user",
+                importance: 0.75,
+                timestamp: ~U[2026-01-02 03:04:05Z]
+              }
+            ]
+          }
+        })
+
+      %{char: char, uri: "#{@default_ns}character/lit"}
+    end
+
+    test "N-Triples escapes strings and types numbers", %{char: char, uri: uri} do
+      lines = char |> Renderer.to_rdf() |> String.split("\n")
+
+      assert ~s(<#{uri}> <#{@default_ns}name> "Say \\"hi\\"\\nthen \\\\ leave" .) in lines
+
+      assert ~s(<#{uri}/memory> <#{@default_ns}capacity> "50"^^<http://www.w3.org/2001/XMLSchema#integer> .) in lines
+
+      assert ~s(<#{uri}/memory/entry/0> <#{@default_ns}importance> "0.75"^^<http://www.w3.org/2001/XMLSchema#float> .) in lines
+
+      assert ~s(<#{uri}/memory/entry/0> <#{@default_ns}timestamp> "2026-01-02T03:04:05Z" .) in lines
+    end
+
+    test "Turtle writes bare numbers and escaped strings", %{char: char} do
+      turtle = Renderer.to_rdf(char, format: :turtle)
+
+      assert turtle =~ ~s(:name "Say \\"hi\\"\\nthen \\\\ leave")
+      assert turtle =~ ~r/:capacity 50( ;| \.)/
+      assert turtle =~ ~r/:importance 0\.75( ;| \.)/
+      assert turtle =~ ~s(:timestamp "2026-01-02T03:04:05Z")
+    end
+  end
+
+  describe "to_jsonld/2 with every section" do
+    test "renders identity, personality, voice, memory and knowledge" do
+      {:ok, char} =
+        Jido.Character.new(%{
+          id: "full",
+          description: "Complete",
+          identity: %{age: 30, facts: ["Has PhD"]},
+          personality: %{values: ["honesty"], quirks: ["Uses analogies"]},
+          voice: %{tone: :warm, style: "Direct", vocabulary: :technical, expressions: ["Hmm"]},
+          memory: %{
+            capacity: 5,
+            entries: [
+              %{
+                content: "Saw it",
+                importance: 0.9,
+                decay_rate: 0.2,
+                category: "events",
+                timestamp: ~U[2026-01-02 03:04:05Z]
+              },
+              %{content: "No time"}
+            ]
+          },
+          knowledge: [%{content: "Elixir", importance: 0.7}]
+        })
+
+      jsonld = Renderer.to_jsonld(char)
+
+      assert jsonld["description"] == "Complete"
+      assert jsonld["identity"] == %{"@type" => "Identity", "age" => 30, "facts" => ["Has PhD"]}
+
+      assert jsonld["personality"] == %{
+               "@type" => "Personality",
+               "values" => ["honesty"],
+               "quirks" => ["Uses analogies"]
+             }
+
+      assert jsonld["voice"] == %{
+               "@type" => "Voice",
+               "tone" => "warm",
+               "style" => "Direct",
+               "vocabulary" => "technical",
+               "expressions" => ["Hmm"]
+             }
+
+      assert jsonld["memory"] == %{
+               "@type" => "Memory",
+               "capacity" => 5,
+               "entries" => [
+                 %{
+                   "@type" => "MemoryEntry",
+                   "content" => "Saw it",
+                   "importance" => 0.9,
+                   "decayRate" => 0.2,
+                   "category" => "events",
+                   "timestamp" => "2026-01-02T03:04:05Z"
+                 },
+                 %{"@type" => "MemoryEntry", "content" => "No time", "importance" => 0.5, "decayRate" => 0.1}
+               ]
+             }
+
+      assert jsonld["knowledge"] == [%{"@type" => "KnowledgeItem", "content" => "Elixir", "importance" => 0.7}]
+    end
+
+    test "omits sections the character does not have" do
+      {:ok, char} = Jido.Character.new(%{id: "bare", name: "Bare"})
+
+      jsonld = Renderer.to_jsonld(char)
+
+      for key <- ~w(identity personality voice memory knowledge description) do
+        refute Map.has_key?(jsonld, key), "unexpected #{key}"
+      end
+    end
+  end
+
   describe "classes/0" do
     test "returns all ontology classes" do
       classes = Renderer.classes()

@@ -92,4 +92,26 @@ defmodule Jido.Character.UpdateTest do
       assert updated.version == char.version + 1
     end
   end
+
+  describe "update/2 merge rules" do
+    test "deep merges nested plain maps such as extensions" do
+      {:ok, char} = Character.new(%{name: "E", extensions: %{app: %{x: 1, y: 2}, other: true}})
+
+      {:ok, updated} = Character.update(char, %{extensions: %{app: %{y: 3}}})
+
+      assert updated.extensions == %{app: %{x: 1, y: 3}, other: true}
+    end
+
+    test "replaces lists instead of appending", %{char: char} do
+      {:ok, updated} = Character.update(char, %{personality: %{values: ["clarity"]}})
+
+      assert updated.personality.values == ["clarity"]
+    end
+
+    test "starts version at 1 when the character has none", %{char: char} do
+      {:ok, updated} = Character.update(Map.delete(char, :version), %{name: "Robert"})
+
+      assert updated.version == 1
+    end
+  end
 end
