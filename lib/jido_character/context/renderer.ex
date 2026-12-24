@@ -20,12 +20,12 @@ defmodule Jido.Character.Context.Renderer do
   def to_system_prompt(%{} = char, _opts \\ []) do
     sections = [
       render_header(char),
-      render_identity(get_field(char, :identity)),
-      render_personality(get_field(char, :personality)),
-      render_voice(get_field(char, :voice)),
-      render_memory(get_field(char, :memory)),
-      render_knowledge(get_field(char, :knowledge, [])),
-      render_instructions(get_field(char, :instructions, []))
+      render_identity(Map.get(char, :identity)),
+      render_personality(Map.get(char, :personality)),
+      render_voice(Map.get(char, :voice)),
+      render_memory(Map.get(char, :memory)),
+      render_knowledge(Map.get(char, :knowledge, [])),
+      render_instructions(Map.get(char, :instructions, []))
     ]
 
     sections
@@ -42,19 +42,9 @@ defmodule Jido.Character.Context.Renderer do
     Context.new([system(prompt)])
   end
 
-  defp get_field(struct_or_map, key, default \\ nil)
-
-  defp get_field(%{__struct__: _} = struct, key, default) do
-    Map.get(struct, key, default)
-  end
-
-  defp get_field(map, key, default) when is_map(map) do
-    Map.get(map, key, default)
-  end
-
   defp render_header(char) do
-    name = get_field(char, :name, "Unnamed Character")
-    desc = get_field(char, :description)
+    name = Map.get(char, :name, "Unnamed Character")
+    desc = Map.get(char, :description)
 
     header = "# Character: #{name}"
 
@@ -72,17 +62,17 @@ defmodule Jido.Character.Context.Renderer do
     lines = []
 
     lines =
-      if get_field(identity, :role), do: lines ++ ["- Role: #{get_field(identity, :role)}"], else: lines
+      if Map.get(identity, :role), do: lines ++ ["- Role: #{Map.get(identity, :role)}"], else: lines
 
     lines =
-      if get_field(identity, :age), do: lines ++ ["- Age: #{get_field(identity, :age)}"], else: lines
+      if Map.get(identity, :age), do: lines ++ ["- Age: #{Map.get(identity, :age)}"], else: lines
 
     lines =
-      if get_field(identity, :background),
-        do: lines ++ ["- Background: #{get_field(identity, :background)}"],
+      if Map.get(identity, :background),
+        do: lines ++ ["- Background: #{Map.get(identity, :background)}"],
         else: lines
 
-    facts = get_field(identity, :facts, [])
+    facts = Map.get(identity, :facts, [])
     lines = lines ++ Enum.map(facts, &"- #{&1}")
 
     if lines == [] do
@@ -98,7 +88,7 @@ defmodule Jido.Character.Context.Renderer do
   defp render_personality(personality) do
     parts = []
 
-    traits = get_field(personality, :traits, [])
+    traits = Map.get(personality, :traits, [])
 
     parts =
       if traits != [] do
@@ -108,7 +98,7 @@ defmodule Jido.Character.Context.Renderer do
         parts
       end
 
-    values = get_field(personality, :values, [])
+    values = Map.get(personality, :values, [])
 
     parts =
       if values != [] do
@@ -117,7 +107,7 @@ defmodule Jido.Character.Context.Renderer do
         parts
       end
 
-    quirks = get_field(personality, :quirks, [])
+    quirks = Map.get(personality, :quirks, [])
 
     parts =
       if quirks != [] do
@@ -158,29 +148,29 @@ defmodule Jido.Character.Context.Renderer do
     parts = []
 
     parts =
-      if get_field(voice, :tone) do
-        tone = get_field(voice, :tone) |> to_string() |> String.capitalize()
+      if Map.get(voice, :tone) do
+        tone = Map.get(voice, :tone) |> to_string() |> String.capitalize()
         parts ++ ["Tone: #{tone}"]
       else
         parts
       end
 
     parts =
-      if get_field(voice, :style) do
-        parts ++ ["Style: #{get_field(voice, :style)}"]
+      if Map.get(voice, :style) do
+        parts ++ ["Style: #{Map.get(voice, :style)}"]
       else
         parts
       end
 
     parts =
-      if get_field(voice, :vocabulary) do
-        vocab = get_field(voice, :vocabulary) |> to_string() |> String.capitalize()
+      if Map.get(voice, :vocabulary) do
+        vocab = Map.get(voice, :vocabulary) |> to_string() |> String.capitalize()
         parts ++ ["Vocabulary: #{vocab}"]
       else
         parts
       end
 
-    expressions = get_field(voice, :expressions, [])
+    expressions = Map.get(voice, :expressions, [])
 
     parts =
       if expressions != [] do
@@ -202,7 +192,7 @@ defmodule Jido.Character.Context.Renderer do
   defp render_memory(%{entries: entries}) when is_list(entries) do
     important =
       entries
-      |> Enum.filter(&(get_field(&1, :importance, 0.5) >= 0.5))
+      |> Enum.filter(&(Map.get(&1, :importance, 0.5) >= 0.5))
       |> Enum.take(10)
 
     if important == [] do
@@ -210,7 +200,7 @@ defmodule Jido.Character.Context.Renderer do
     else
       memory_lines =
         Enum.map(important, fn entry ->
-          "- #{get_field(entry, :content) || entry["content"]}"
+          "- #{Map.get(entry, :content) || entry["content"]}"
         end)
 
       "## Recent Memories\n\n" <> Enum.join(memory_lines, "\n")
@@ -224,8 +214,8 @@ defmodule Jido.Character.Context.Renderer do
   defp render_knowledge(knowledge) do
     lines =
       Enum.map(knowledge, fn item ->
-        content = get_field(item, :content) || get_string_key(item, "content")
-        category = get_field(item, :category) || get_string_key(item, "category")
+        content = Map.get(item, :content) || get_string_key(item, "content")
+        category = Map.get(item, :category) || get_string_key(item, "category")
 
         if category do
           "- #{content} (#{category})"
