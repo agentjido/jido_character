@@ -84,9 +84,20 @@ defmodule Jido.Character do
 
   @type errors :: [Zoi.Error.t()]
 
-  alias Jido.Character.Schema
   alias Jido.Character.Renderer
+  alias Jido.Character.Schema
 
+  @doc """
+  Validates a character map against `Jido.Character.Schema.character/0`.
+
+  Returns the parsed character with schema defaults applied, such as
+  `version: 1`. Unlike `new/1`, it does not generate an `id` or timestamps.
+
+  ## Examples
+
+      {:ok, char} = Jido.Character.validate(%{id: "char-1", name: "Bob"})
+      {:error, _errors} = Jido.Character.validate(%{name: "Bob"})
+  """
   @spec validate(map()) :: {:ok, t()} | {:error, errors()}
   def validate(attrs) when is_map(attrs) do
     schema = Schema.character()
@@ -97,6 +108,18 @@ defmodule Jido.Character do
     end
   end
 
+  @doc """
+  Creates a new character from a map of attributes.
+
+  Generates a UUIDv7 `id` when none is given, sets `created_at` and
+  `updated_at`, starts `version` at 1 and validates the result. String keys
+  that match existing atoms are converted to atoms.
+
+  ## Examples
+
+      {:ok, bob} = Jido.Character.new(%{name: "Bob"})
+      {:error, _errors} = Jido.Character.new(%{name: 123})
+  """
   @spec new(map()) :: {:ok, t()} | {:error, errors()}
   def new(attrs \\ %{})
 
@@ -166,6 +189,18 @@ defmodule Jido.Character do
     Map.put_new(attrs, :version, 1)
   end
 
+  @doc """
+  Updates a character with new attributes.
+
+  Nested maps are deep merged, so `%{identity: %{role: "Guide"}}` keeps the
+  other identity fields. Lists are replaced, not appended. The `id` and
+  `created_at` are preserved, `version` is incremented and `updated_at` is
+  refreshed before the result is validated.
+
+  ## Examples
+
+      {:ok, bob} = Jido.Character.update(bob, %{identity: %{role: "Assistant"}})
+  """
   @spec update(t(), map()) :: {:ok, t()} | {:error, errors()}
   def update(%{} = character, %{} = attrs) do
     attrs = normalize_keys(attrs)
@@ -244,10 +279,30 @@ defmodule Jido.Character do
     "#{prefix}: #{details}"
   end
 
+  @doc """
+  Renders a character to a `ReqLLM.Context` with one system message.
+
+  ## Options
+
+  - `:renderer` - module implementing `Jido.Character.Renderer`. Defaults to
+    the configured renderer, then `Jido.Character.Context.Renderer`.
+  - `:renderer_opts` - options passed to the renderer, merged over the
+    configured `renderer_opts`. Other keys are ignored.
+
+  ## Examples
+
+      context = Jido.Character.to_context(bob)
+      context = Jido.Character.to_context(bob, renderer: MyApp.CustomRenderer, renderer_opts: [format: :json])
+  """
   @spec to_context(t(), keyword()) :: ReqLLM.Context.t()
   def to_context(character, opts \\ [])
   def to_context(%{} = character, opts), do: Renderer.to_context(character, opts)
 
+  @doc """
+  Renders a character to a Markdown system prompt string.
+
+  Accepts the same options as `to_context/2`.
+  """
   @spec to_system_prompt(t(), keyword()) :: String.t()
   def to_system_prompt(character, opts \\ [])
   def to_system_prompt(%{} = character, opts), do: Renderer.to_system_prompt(character, opts)

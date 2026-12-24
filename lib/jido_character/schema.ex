@@ -33,6 +33,7 @@ defmodule Jido.Character.Schema do
   }
 
   @doc "Complete character schema"
+  @spec character() :: Zoi.schema()
   def character do
     Zoi.map(%{
       id: Zoi.string(min_length: 1),
@@ -52,26 +53,34 @@ defmodule Jido.Character.Schema do
   end
 
   @doc "Identity schema - who the character is"
+  @spec identity() :: Zoi.schema()
   def identity, do: Identity.schema()
 
   @doc "Personality schema - how the character behaves"
+  @spec personality() :: Zoi.schema()
   def personality, do: Personality.schema()
 
   @doc "Trait schema - either a simple string or a Trait struct with name and intensity"
+  @spec trait() :: Zoi.schema()
   def trait, do: Personality.trait_schema()
 
   @doc "Voice schema - how the character communicates"
+  @spec voice() :: Zoi.schema()
   def voice, do: Voice.schema()
 
   @doc "Memory schema - what the character remembers"
+  @spec memory() :: Zoi.schema()
   def memory, do: Memory.schema()
 
   @doc "Memory entry schema - individual memory item"
+  @spec memory_entry() :: Zoi.schema()
   def memory_entry, do: MemoryEntry.schema()
 
   @doc "Knowledge item schema - permanent facts the character knows"
+  @spec knowledge_item() :: Zoi.schema()
   def knowledge_item, do: KnowledgeItem.schema()
 
   @doc "Trait struct schema"
+  @spec trait_struct() :: Zoi.schema()
   def trait_struct, do: Trait.schema()
 end

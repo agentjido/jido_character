@@ -1,10 +1,10 @@
 defmodule Jido.Character.MacroTest do
   use ExUnit.Case, async: true
 
-  alias Jido.Character.Test.SimpleCharacter
+  alias Jido.Character.Definition
   alias Jido.Character.Test.ConfiguredCharacter
   alias Jido.Character.Test.CustomRendererCharacter
-  alias Jido.Character.Definition
+  alias Jido.Character.Test.SimpleCharacter
 
   describe "definition/0" do
     test "returns a Definition struct" do
