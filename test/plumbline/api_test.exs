@@ -143,9 +143,10 @@ defmodule Jido.Character.PublicAPITest do
     @spec new!(map()) :: t()
     @spec new(map()) :: {:error, term()} | {:ok, t()}
     @spec schema() :: Zoi.schema()
-    @struct age: :optional, background: :optional, facts: :optional, role: :optional
+    @struct age: :optional, age_days: :optional, background: :optional, facts: :optional, role: :optional
     @type t() :: %Jido.Character.Schema.Identity{
             age: binary() | integer() | nil | nil,
+            age_days: number() | nil | nil,
             background: binary() | nil | nil,
             facts: [binary()],
             role: binary() | nil | nil

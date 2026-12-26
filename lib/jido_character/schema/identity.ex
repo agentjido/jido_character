@@ -10,6 +10,7 @@ defmodule Jido.Character.Schema.Identity do
                   Zoi.string()
                 ])
                 |> Zoi.nullish(),
+              age_days: Zoi.number() |> Zoi.gte(0) |> Zoi.lt(365) |> Zoi.nullish(),
               background: Zoi.string(max_length: 2000) |> Zoi.nullish(),
               role: Zoi.string(max_length: 200) |> Zoi.nullish(),
               facts: Zoi.array(Zoi.string()) |> Zoi.default([])

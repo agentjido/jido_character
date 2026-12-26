@@ -10,6 +10,14 @@ defmodule Jido.Character.Persistence.MemoryTest do
   end
 
   describe "save/2" do
+    test "keeps partial years across a save and reload" do
+      char = SimpleCharacter.new!(%{identity: %{age: 30, age_days: 0}})
+      first = SimpleCharacter.evolve!(char, days: 200)
+      assert {:ok, saved} = SimpleCharacter.save(first)
+      assert {:ok, loaded} = Memory.get(SimpleCharacter.definition(), saved.id)
+      assert %{age: 31, age_days: 35} = SimpleCharacter.evolve!(loaded, days: 200).identity
+    end
+
     test "saves a character" do
       {:ok, char} = SimpleCharacter.new(%{id: "test-1"})
       defn = SimpleCharacter.definition()
