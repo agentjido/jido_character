@@ -123,7 +123,7 @@ defmodule Jido.Character.MixProject do
       # Runtime dependencies
       {:zoi, "~> 0.18.11 or ~> 0.19.0 or ~> 0.20.1"},
       {:jason, "~> 1.4"},
-      {:req_llm, "~> 1.12"},
+      {:req_llm, "~> 1.29"},
       {:uniq, "~> 0.6"},
 
       # Dev/Test dependencies
