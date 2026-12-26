@@ -25,6 +25,20 @@ jobs:
       docs_command: mix docs -f html -f markdown
       test_command: mix test
 
+  jido-v3:
+    name: Jido v3 consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@fc68ffb90438ef2936bbb3251622353b3dcb2f93 # v1.24.0
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+      - run: elixir integration/jido_v3.exs
+
   plumbline:
     name: Plumbline
     runs-on: ubuntu-24.04
