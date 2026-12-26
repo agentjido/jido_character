@@ -22,6 +22,48 @@ defmodule Jido.Character.EvolveTest do
       assert evolved.version == char.version
     end
 
+    test "carries partial years only when age_days is set" do
+      char = Character.new!(%{name: "Bob", identity: %{age: 30, age_days: 0, role: "Guide"}})
+      first = Character.evolve!(char, days: 200)
+      assert first.version == char.version + 1
+      assert first.identity.age_days == 200
+
+      second = Character.evolve!(first, days: 200)
+      assert %{age: 31, age_days: 35, role: "Guide"} = second.identity
+      assert second.identity == Character.evolve!(char, days: 400).identity
+
+      legacy = Character.new!(%{name: "Bob", identity: %{age: 30}})
+      assert legacy |> Character.evolve!(days: 200) |> Character.evolve!(days: 200) == legacy
+    end
+
+    test "accepts an older identity without the age_days key" do
+      char = Character.new!(%{name: "Bob", identity: %{age: 30}})
+      legacy = %{char | identity: Map.delete(char.identity, :age_days)}
+      assert Character.evolve!(legacy, days: 200) == legacy
+      assert Character.evolve!(legacy, days: 400).identity.age == 31
+    end
+
+    test "keeps the remainder across updates and resets it at a birthday" do
+      char = Character.new!(%{name: "Bob", identity: %{age: 30, age_days: 364.5}})
+      updated = Character.update!(char, %{identity: %{role: "Guide"}})
+      evolved = Character.evolve!(updated, days: 365.5, years: 1)
+      assert evolved.identity.age == 33
+      assert evolved.identity.age_days == 0
+    end
+
+    test "does not count paused days or advance descriptive ages" do
+      char = Character.new!(%{name: "Bob", identity: %{age: 30, age_days: 364}})
+      assert Character.evolve!(char, days: 1, age?: false) == char
+      descriptive = Character.update!(char, %{identity: %{age: "ancient"}})
+      assert Character.evolve!(descriptive, days: 1) == descriptive
+    end
+
+    test "rejects remainders outside a year" do
+      for days <- [-1, 365] do
+        assert {:error, _} = Character.new(%{name: "Bob", identity: %{age: 30, age_days: days}})
+      end
+    end
+
     test "ages by multiple years" do
       {:ok, char} = Character.new(%{name: "Bob", identity: %{age: 30}})
 

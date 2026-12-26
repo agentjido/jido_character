@@ -603,8 +603,11 @@ defmodule Jido.Character do
   Evolve a character over a period of simulated time.
 
   Time is relative: pass the delta since the last evolution call.
-  Ages advance by whole years within each call, and remainders are not
-  carried over, so `evolve(char, days: 200)` twice leaves the age unchanged.
+  Set `identity.age_days` to 0 to carry partial years between calls for an
+  integer age. Each 365 days adds one year. Two calls of 200 days each add
+  one year and leave 35 days. The remainder can include fractional days.
+  If the field is absent or nil, each call counts only its own whole years.
+  Pass `age?: false` to leave both age fields unchanged.
 
   ## Options
 
@@ -671,8 +674,13 @@ defmodule Jido.Character do
   defp maybe_put_evolved_age(attrs, character, total_days, true) do
     identity = section(character, :identity)
 
-    case Map.get(identity, :age) do
-      age when is_integer(age) ->
+    case identity do
+      %{age: age, age_days: days} when is_integer(age) and is_number(days) ->
+        elapsed = days + total_days
+        years = floor(elapsed / 365)
+        Map.put(attrs, :identity, %{age: age + years, age_days: elapsed - years * 365})
+
+      %{age: age} when is_integer(age) ->
         delta_years = trunc(Float.floor(total_days / 365))
 
         if delta_years > 0 do

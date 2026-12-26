@@ -41,6 +41,10 @@ Rules for agents and developers writing code that uses `jido_character`.
 - `Jido.Character.evolve/2` takes the time since the last call, as `days:`
   and `years:`. It ages an integer `identity.age` by whole years and decays
   memory importance as `importance * (1 - decay_rate) ^ days`.
+- Set `identity.age_days` to 0 to carry partial years between calls. Each
+  365 days adds one year. Save the remaining days with the character.
+  The value must be at least 0 and less than 365. If it is absent or nil,
+  each call counts only whole years. Use `age?: false` to pause both fields.
 - Memories below `memory_prune_below` (default 0.05) are removed. Pass
   `memory_prune_below: nil` to keep them.
 
@@ -68,6 +72,3 @@ Rules for agents and developers writing code that uses `jido_character`.
   Only `:renderer_opts` reach the renderer. Per-call `renderer_opts` merge
   over the module's; a per-call renderer does not receive the module's
   `renderer_opts`.
-- `evolve/2` ages by whole years within each call and does not carry the
-  remainder, so many short calls never age a character. Pass the full
-  elapsed time when aging matters.
