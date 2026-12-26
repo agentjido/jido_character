@@ -17,6 +17,8 @@ mix q                # Alias for quality
 mix docs             # Generate documentation
 ```
 
+When `mix.exs` or `mix.lock` changes, run `elixir integration/jido_v3.exs` from the repository root. The consumer resolves dependencies independently of the root lock. Keep this package's requirements compatible with Jido 3.0.0-beta.3, which requires Zoi `~> 0.19.0` and ReqLLM `~> 1.30`. The root tests alone can pass on Zoi 0.20 even if the consumer no longer resolves.
+
 ## Project Structure
 
 ```

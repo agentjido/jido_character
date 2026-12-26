@@ -72,3 +72,13 @@ Rules for agents and developers writing code that uses `jido_character`.
   Only `:renderer_opts` reach the renderer. Per-call `renderer_opts` merge
   over the module's; a per-call renderer does not receive the module's
   `renderer_opts`.
+
+## Jido v3 applications
+
+Jido v3 includes AI, actions and signals. Do not add the separate `jido_ai`, `jido_action` or `jido_signal` packages to the same dependency graph. Pass the character's ReqLLM context directly to `Jido.AI.Context.new/1` without calling a model:
+
+```elixir
+{:ok, character} = Jido.Character.new(%{name: "Ada"})
+context = Jido.Character.to_context(character)
+{:ok, ai_context} = Jido.AI.Context.new(context)
+```
