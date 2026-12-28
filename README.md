@@ -497,10 +497,11 @@ lists the classes and properties.
   1.18 and 1.19 on OTP 27 and 28.
 - **Fixes:** 1.x is the only release line. Fixes land on `main` and ship in
   the next 1.x release.
-- **Security:** the repository has no security policy yet, and GitHub private
-  vulnerability reporting is off. Don't post vulnerability details in a public
-  issue; ask a maintainer on [Discord](https://jido.run/discord) for a private
-  channel.
+- **Security:** 1.0.x receives security fixes. Report a vulnerability through
+  [GitHub private vulnerability reporting](https://github.com/agentjido/jido_character/security/advisories/new),
+  not a public issue. The
+  [security policy](https://github.com/agentjido/jido_character/blob/main/SECURITY.md)
+  explains what to include and what happens next.
 - **Changes:** release notes are in the
   [changelog](https://hexdocs.pm/jido_character/changelog.html).
 
