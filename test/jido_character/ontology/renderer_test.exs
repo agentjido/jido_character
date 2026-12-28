@@ -287,6 +287,34 @@ defmodule Jido.Character.Ontology.RendererTest do
     end
   end
 
+  describe "IRIs in RDF exports" do
+    test "Turtle parses and links the same resources as N-Triples and JSON-LD" do
+      {:ok, char} =
+        Jido.Character.new(%{
+          id: "ada lovelace/1",
+          name: "Ada",
+          identity: %{role: "Mentor"},
+          personality: %{traits: ["curious"]},
+          memory: %{entries: [%{content: "Met Sam"}]},
+          knowledge: [%{content: "Elixir"}]
+        })
+
+      assert {:ok, turtle} = RDF.Turtle.read_string(Renderer.to_rdf(char, format: :turtle))
+      assert {:ok, ntriples} = RDF.NTriples.read_string(Renderer.to_rdf(char))
+
+      links = fn graph ->
+        graph |> RDF.Graph.triples() |> Enum.filter(&match?({_, _, %RDF.IRI{}}, &1)) |> MapSet.new()
+      end
+
+      char_iri = "#{@default_ns}character/ada%20lovelace%2F1"
+      identity_link = {RDF.iri(char_iri), RDF.iri("#{@default_ns}hasIdentity"), RDF.iri(char_iri <> "/identity")}
+
+      assert identity_link in links.(turtle)
+      assert links.(turtle) == links.(ntriples)
+      assert Renderer.to_jsonld(char)["@id"] == char_iri
+    end
+  end
+
   describe "to_jsonld/2 with every section" do
     test "renders identity, personality, voice, memory and knowledge" do
       {:ok, char} =

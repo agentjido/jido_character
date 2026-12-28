@@ -261,9 +261,13 @@ defmodule Jido.Character.Ontology.Renderer do
   # RDF Triple Generation
   # ---------------------------------------------------------------------------
 
+  # Percent-encodes the id so any string makes a valid IRI in every format.
+  defp character_uri(char, ns) do
+    "#{ns}character/#{URI.encode(Map.get(char, :id, "unnamed"), &URI.char_unreserved?/1)}"
+  end
+
   defp character_to_triples(char, ns) do
-    char_id = Map.get(char, :id, "unnamed")
-    char_uri = "#{ns}character/#{char_id}"
+    char_uri = character_uri(char, ns)
 
     triples = [
       {char_uri, "#{@rdf_ns}type", "#{ns}Character"}
@@ -532,14 +536,15 @@ defmodule Jido.Character.Ontology.Renderer do
     prefixes <> body
   end
 
+  # Writes a prefixed name only when the local part is a valid Turtle local
+  # name, such as `Character`. Resource paths like `character/ada/identity`
+  # contain `/`, which a local name cannot, so they stay full IRIs.
   defp shorten_uri(uri, ns) do
-    cond do
-      String.starts_with?(uri, ns) -> ":" <> String.replace_prefix(uri, ns, "")
-      String.starts_with?(uri, @rdf_ns) -> "rdf:" <> String.replace_prefix(uri, @rdf_ns, "")
-      String.starts_with?(uri, @rdfs_ns) -> "rdfs:" <> String.replace_prefix(uri, @rdfs_ns, "")
-      String.starts_with?(uri, @xsd_ns) -> "xsd:" <> String.replace_prefix(uri, @xsd_ns, "")
-      true -> "<#{uri}>"
-    end
+    Enum.find_value([{"", ns}, {"rdf", @rdf_ns}, {"rdfs", @rdfs_ns}, {"xsd", @xsd_ns}], "<#{uri}>", fn
+      {prefix, base} ->
+        local = String.replace_prefix(uri, base, "")
+        if String.starts_with?(uri, base) and local =~ ~r/^[A-Za-z_][A-Za-z0-9_-]*$/, do: "#{prefix}:#{local}"
+    end)
   end
 
   defp format_turtle_object({:literal, value}, _ns) when is_binary(value) do
@@ -558,22 +563,15 @@ defmodule Jido.Character.Ontology.Renderer do
     "\"#{value}\""
   end
 
-  defp format_turtle_object(uri, ns) do
-    cond do
-      String.starts_with?(uri, ns) -> ":" <> String.replace_prefix(uri, ns, "")
-      true -> "<#{uri}>"
-    end
-  end
+  defp format_turtle_object(uri, ns), do: shorten_uri(uri, ns)
 
   # ---------------------------------------------------------------------------
   # JSON-LD Rendering
   # ---------------------------------------------------------------------------
 
   defp character_to_jsonld_data(char, ns) do
-    char_id = Map.get(char, :id, "unnamed")
-
     data = %{
-      "@id" => "#{ns}character/#{char_id}",
+      "@id" => character_uri(char, ns),
       "@type" => "Character"
     }
 
