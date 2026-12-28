@@ -21,7 +21,7 @@ defmodule Jido.Character.MixProject do
 
       # Documentation
       source_url: @source_url,
-      homepage_url: "https://agentjido.xyz",
+      homepage_url: "https://jido.run",
       docs: docs(),
 
       # Test coverage
@@ -46,10 +46,10 @@ defmodule Jido.Character.MixProject do
       licenses: ["Apache-2.0"],
       links: %{
         "Changelog" => "https://hexdocs.pm/jido_character/changelog.html",
-        "Discord" => "https://agentjido.xyz/discord",
+        "Discord" => "https://jido.run/discord",
         "Documentation" => "https://hexdocs.pm/jido_character",
         "GitHub" => @source_url,
-        "Website" => "https://agentjido.xyz"
+        "Website" => "https://jido.run"
       },
       files: ~w(lib .formatter.exs mix.exs README.md LICENSE CHANGELOG.md CONTRIBUTING.md AGENTS.md usage-rules.md)
     ]
