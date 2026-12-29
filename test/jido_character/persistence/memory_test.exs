@@ -50,6 +50,23 @@ defmodule Jido.Character.Persistence.MemoryTest do
     assert :ok = Memory.delete(@defn, "mem-never-existed")
   end
 
+  test "the table is owned by a dedicated process, not the caller" do
+    assert {:error, :not_found} = Memory.get(@defn, "mem-owner-check")
+    owner = Process.whereis(Memory.TableOwner)
+    assert is_pid(owner)
+    assert owner != self()
+    assert :ets.info(Memory, :owner) == owner
+  end
+
+  test "characters saved from a short-lived process survive its exit" do
+    {:ok, char} = SimpleCharacter.new(%{id: "mem-short-lived"})
+
+    task = Task.async(fn -> Memory.save(@defn, char) end)
+    assert {:ok, %{id: "mem-short-lived"}} = Task.await(task)
+
+    assert {:ok, %{id: "mem-short-lived"}} = Memory.get(@defn, "mem-short-lived")
+  end
+
   test "save/1 on a character module uses its configured adapter" do
     {:ok, char} = SimpleCharacter.new(%{id: "mem-macro"})
 
