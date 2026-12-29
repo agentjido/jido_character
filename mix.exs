@@ -143,7 +143,7 @@ defmodule Jido.Character.MixProject do
 
   defp aliases do
     [
-      setup: ["deps.get", "git_hooks.install"],
+      setup: ["deps.get", &install_git_hooks/1],
       quality: [
         "format --check-formatted",
         "compile --warnings-as-errors",
@@ -152,5 +152,11 @@ defmodule Jido.Character.MixProject do
       ],
       q: ["quality"]
     ]
+  end
+
+  defp install_git_hooks(args) do
+    if Application.get_env(:git_hooks, :auto_install, false) do
+      Mix.Task.run("git_hooks.install", args)
+    end
   end
 end

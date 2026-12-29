@@ -9,8 +9,14 @@ if Mix.env() == :dev do
     manage_readme_version: false,
     version_tag_prefix: "v"
 
+  # git_hooks writes to Git's effective hooks directory, which may be shared.
+  # Only exit status 1 with no output means the key is unset.
+  auto_install =
+    System.find_executable("git") != nil and
+      System.cmd("git", ["config", "--get", "core.hooksPath"], stderr_to_stdout: true) == {"", 1}
+
   config :git_hooks,
-    auto_install: true,
+    auto_install: auto_install,
     verbose: true,
     hooks: [
       commit_msg: [
@@ -30,4 +36,9 @@ if Mix.env() == :dev do
         ]
       ]
     ]
+end
+
+if Mix.env() == :test do
+  # The installer defaults to true and removes hooks absent from the test config.
+  config :git_hooks, auto_install: false
 end
