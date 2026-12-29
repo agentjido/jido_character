@@ -103,3 +103,44 @@ defmodule Jido.Character.Test.AliceAssistant do
       ]
     }
 end
+
+defmodule Jido.Character.Test.AgingCharacter do
+  @moduledoc false
+  use Jido.Character, defaults: %{name: "Test", identity: %{age: 25}}
+end
+
+defmodule Jido.Character.Test.DeepDefaultsCharacter do
+  @moduledoc false
+  use Jido.Character,
+    defaults: %{
+      name: "Deep",
+      identity: %{role: "Researcher", background: "Academic", facts: ["Has PhD"]}
+    }
+end
+
+defmodule Jido.Character.Test.OverridingCharacter do
+  @moduledoc false
+  use Jido.Character, defaults: %{name: "Over"}, adapter: SomeTestAdapter
+
+  def new(attrs), do: super(Map.put(attrs, :description, "from new/1"))
+  def update(char, attrs), do: super(char, Map.put(attrs, :description, "from update/2"))
+  def evolve(char, opts), do: {:ok, Map.put(char, :description, "from evolve/2 #{opts[:days]}")}
+  def adapter, do: Jido.Character.Persistence.Memory
+  def defaults, do: %{name: "Overridden"}
+end
+
+defmodule Jido.Character.Test.OptsRenderer do
+  @moduledoc false
+  @behaviour Jido.Character.Renderer
+
+  @impl true
+  def to_system_prompt(_char, opts), do: inspect(Enum.sort(opts))
+end
+
+defmodule Jido.Character.Test.OptsCharacter do
+  @moduledoc false
+  use Jido.Character,
+    defaults: %{name: "Opts"},
+    renderer: Jido.Character.Test.OptsRenderer,
+    renderer_opts: [format: :compact, depth: 1]
+end

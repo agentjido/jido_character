@@ -1,95 +1,59 @@
 defmodule Jido.Character.Persistence.MemoryTest do
-  use ExUnit.Case, async: false
+  # The ETS table is shared, so every test saves under ids no other test uses.
+  use ExUnit.Case, async: true
 
   alias Jido.Character.Persistence.Memory
   alias Jido.Character.Test.SimpleCharacter
 
-  setup do
-    Memory.clear_all()
-    :ok
+  @defn SimpleCharacter.definition()
+
+  test "save/2 stores a character that get/2 returns" do
+    {:ok, char} = SimpleCharacter.new(%{id: "mem-get"})
+
+    assert {:ok, %{id: "mem-get"}} = Memory.save(@defn, char)
+    assert {:ok, %{id: "mem-get", name: "Simple"}} = Memory.get(@defn, "mem-get")
   end
 
-  describe "save/2" do
-    test "keeps partial years across a save and reload" do
-      char = SimpleCharacter.new!(%{identity: %{age: 30, age_days: 0}})
-      first = SimpleCharacter.evolve!(char, days: 200)
-      assert {:ok, saved} = SimpleCharacter.save(first)
-      assert {:ok, loaded} = Memory.get(SimpleCharacter.definition(), saved.id)
-      assert %{age: 31, age_days: 35} = SimpleCharacter.evolve!(loaded, days: 200).identity
-    end
-
-    test "saves a character" do
-      {:ok, char} = SimpleCharacter.new(%{id: "test-1"})
-      defn = SimpleCharacter.definition()
-
-      assert {:ok, saved} = Memory.save(defn, char)
-      assert saved.id == "test-1"
-    end
-
-    test "saves a map with a string id under that id" do
-      defn = SimpleCharacter.definition()
-
-      assert {:ok, %{"id" => "str-1", id: "str-1"}} = Memory.save(defn, %{"id" => "str-1", "name" => "S"})
-      assert {:ok, %{"name" => "S"}} = Memory.get(defn, "str-1")
-    end
-
-    test "overwrites existing character with same id" do
-      {:ok, char} = SimpleCharacter.new(%{id: "test-2", name: "First"})
-      defn = SimpleCharacter.definition()
-
-      {:ok, _} = Memory.save(defn, char)
-
-      {:ok, updated} = SimpleCharacter.update(char, %{name: "Second"})
-      {:ok, _} = Memory.save(defn, updated)
-
-      {:ok, retrieved} = Memory.get(defn, "test-2")
-      assert retrieved.name == "Second"
-    end
+  test "save/2 keeps partial years across a save and reload" do
+    char = SimpleCharacter.new!(%{identity: %{age: 30, age_days: 0}})
+    first = SimpleCharacter.evolve!(char, days: 200)
+    assert {:ok, saved} = SimpleCharacter.save(first)
+    assert {:ok, loaded} = Memory.get(@defn, saved.id)
+    assert %{age: 31, age_days: 35} = SimpleCharacter.evolve!(loaded, days: 200).identity
   end
 
-  describe "get/2" do
-    test "retrieves a saved character" do
-      {:ok, char} = SimpleCharacter.new(%{id: "get-1"})
-      defn = SimpleCharacter.definition()
-
-      {:ok, _} = Memory.save(defn, char)
-
-      assert {:ok, retrieved} = Memory.get(defn, "get-1")
-      assert retrieved.id == "get-1"
-      assert retrieved.name == "Simple"
-    end
-
-    test "returns error for non-existent character" do
-      defn = SimpleCharacter.definition()
-      assert {:error, :not_found} = Memory.get(defn, "nonexistent")
-    end
+  test "save/2 saves a map with a string id under that id" do
+    assert {:ok, %{"id" => "mem-str", id: "mem-str"}} = Memory.save(@defn, %{"id" => "mem-str", "name" => "S"})
+    assert {:ok, %{"name" => "S"}} = Memory.get(@defn, "mem-str")
   end
 
-  describe "delete/2" do
-    test "deletes a character" do
-      {:ok, char} = SimpleCharacter.new(%{id: "del-1"})
-      defn = SimpleCharacter.definition()
+  test "save/2 overwrites a character with the same id" do
+    {:ok, char} = SimpleCharacter.new(%{id: "mem-overwrite", name: "First"})
+    {:ok, _} = Memory.save(@defn, char)
 
-      {:ok, _} = Memory.save(defn, char)
-      assert :ok = Memory.delete(defn, "del-1")
-      assert {:error, :not_found} = Memory.get(defn, "del-1")
-    end
+    {:ok, updated} = SimpleCharacter.update(char, %{name: "Second"})
+    {:ok, _} = Memory.save(@defn, updated)
 
-    test "succeeds even if character doesn't exist" do
-      defn = SimpleCharacter.definition()
-      assert :ok = Memory.delete(defn, "never-existed")
-    end
+    assert {:ok, %{name: "Second"}} = Memory.get(@defn, "mem-overwrite")
   end
 
-  describe "save/1 via macro-generated function" do
-    test "saves using configured adapter" do
-      {:ok, char} = SimpleCharacter.new(%{id: "macro-save"})
+  test "get/2 returns not_found for an unknown id" do
+    assert {:error, :not_found} = Memory.get(@defn, "mem-never-saved")
+  end
 
-      assert {:ok, saved} = SimpleCharacter.save(char)
-      assert saved.id == "macro-save"
+  test "delete/2 removes a character and succeeds when none exists" do
+    {:ok, char} = SimpleCharacter.new(%{id: "mem-del"})
+    {:ok, _} = Memory.save(@defn, char)
 
-      {:ok, retrieved} = Memory.get(SimpleCharacter.definition(), "macro-save")
-      assert retrieved.id == "macro-save"
-    end
+    assert :ok = Memory.delete(@defn, "mem-del")
+    assert {:error, :not_found} = Memory.get(@defn, "mem-del")
+    assert :ok = Memory.delete(@defn, "mem-never-existed")
+  end
+
+  test "save/1 on a character module uses its configured adapter" do
+    {:ok, char} = SimpleCharacter.new(%{id: "mem-macro"})
+
+    assert {:ok, %{id: "mem-macro"}} = SimpleCharacter.save(char)
+    assert {:ok, %{id: "mem-macro"}} = Memory.get(@defn, "mem-macro")
   end
 end

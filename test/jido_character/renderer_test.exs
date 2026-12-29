@@ -35,95 +35,37 @@ defmodule Jido.Character.RendererTest do
     end
   end
 
-  describe "behaviour" do
-    test "defines to_system_prompt callback" do
-      assert function_exported?(Renderer, :behaviour_info, 1)
-    end
+  test "defines the behaviour and defaults to the Markdown renderer" do
+    assert function_exported?(Renderer, :behaviour_info, 1)
+    assert Renderer.default_renderer() == Jido.Character.Context.Renderer
   end
 
-  describe "default_renderer/0" do
-    test "returns the default Markdown renderer" do
-      assert Renderer.default_renderer() == Jido.Character.Context.Renderer
-    end
+  test "to_system_prompt/2 uses the default or the given renderer with its options" do
+    {:ok, char} = Character.new(%{name: "Bob"})
+
+    assert Renderer.to_system_prompt(char) =~ "# Character: Bob"
+    assert Renderer.to_system_prompt(char, renderer: TestRenderer) == "I am Bob"
+
+    assert Renderer.to_system_prompt(char, renderer: TestRenderer, renderer_opts: [format: :json]) ==
+             ~s|{"name":"Bob","type":"character"}|
+
+    assert Character.to_system_prompt(char, renderer: TestRenderer) == "I am Bob"
   end
 
-  describe "to_system_prompt/2" do
-    test "uses default renderer when no options provided" do
-      {:ok, char} = Character.new(%{name: "Bob"})
-      prompt = Renderer.to_system_prompt(char)
+  test "to_context/2 uses the default or the given renderer" do
+    {:ok, char} = Character.new(%{name: "Alice"})
 
-      assert prompt =~ "# Character: Bob"
-    end
-
-    test "uses custom renderer when specified in options" do
-      {:ok, char} = Character.new(%{name: "Bob"})
-      prompt = Renderer.to_system_prompt(char, renderer: TestRenderer)
-
-      assert prompt == "I am Bob"
-    end
-
-    test "passes renderer_opts to the renderer" do
-      {:ok, char} = Character.new(%{name: "Bob"})
-      prompt = Renderer.to_system_prompt(char, renderer: TestRenderer, renderer_opts: [format: :json])
-
-      assert prompt == ~s|{"name":"Bob","type":"character"}|
-    end
+    assert message_text(Renderer.to_context(char)) =~ "# Character: Alice"
+    assert message_text(Renderer.to_context(char, renderer: TestRenderer)) == "I am Alice"
+    assert message_text(Character.to_context(char, renderer: TestRenderer)) == "I am Alice"
   end
 
-  describe "to_context/2" do
-    test "uses default renderer when no options provided" do
-      {:ok, char} = Character.new(%{name: "Alice"})
-      context = Renderer.to_context(char)
+  test "to_context/2 wraps the system prompt when the renderer has no to_context/2" do
+    {:ok, char} = Character.new(%{name: "Carol"})
 
-      assert %ReqLLM.Context{} = context
-      assert length(context.messages) == 1
-      content = get_message_text(context)
-      assert content =~ "# Character: Alice"
-    end
-
-    test "uses custom renderer when specified in options" do
-      {:ok, char} = Character.new(%{name: "Alice"})
-      context = Renderer.to_context(char, renderer: TestRenderer)
-
-      assert %ReqLLM.Context{} = context
-      assert get_message_text(context) == "I am Alice"
-    end
-
-    test "falls back to wrapping system prompt when to_context not implemented" do
-      {:ok, char} = Character.new(%{name: "Carol"})
-      context = Renderer.to_context(char, renderer: MinimalRenderer)
-
-      assert %ReqLLM.Context{} = context
-      assert get_message_text(context) == "Minimal: Carol"
-    end
+    assert message_text(Renderer.to_context(char, renderer: MinimalRenderer)) == "Minimal: Carol"
   end
 
-  describe "integration with Jido.Character" do
-    test "Character.to_system_prompt uses renderer dispatcher" do
-      {:ok, char} = Character.new(%{name: "Test"})
-      prompt = Character.to_system_prompt(char, renderer: TestRenderer)
-
-      assert prompt == "I am Test"
-    end
-
-    test "Character.to_context uses renderer dispatcher" do
-      {:ok, char} = Character.new(%{name: "Test"})
-      context = Character.to_context(char, renderer: TestRenderer)
-
-      assert get_message_text(context) == "I am Test"
-    end
-  end
-
-  # Helper to extract text from message content (handles ContentPart lists)
-  defp get_message_text(context) do
-    msg = hd(context.messages)
-
-    case msg.content do
-      text when is_binary(text) -> text
-      parts when is_list(parts) -> Enum.map_join(parts, "", &extract_text/1)
-    end
-  end
-
-  defp extract_text(%{text: text}), do: text
-  defp extract_text(_), do: ""
+  defp message_text(%ReqLLM.Context{messages: [%{role: :system, content: parts}]}),
+    do: Enum.map_join(parts, "", & &1.text)
 end

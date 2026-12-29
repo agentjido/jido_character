@@ -3,6 +3,8 @@ defmodule Jido.Character.RendererConfigTest do
   use ExUnit.Case, async: false
 
   alias Jido.Character.Test.CustomRendererCharacter
+  alias Jido.Character.Test.OptsCharacter
+  alias Jido.Character.Test.OptsRenderer
   alias Jido.Character.Test.SimpleCharacter
 
   defmodule GlobalRenderer do
@@ -44,21 +46,6 @@ defmodule Jido.Character.RendererConfigTest do
   end
 
   describe "module renderer options (#54, #58)" do
-    defmodule OptsRenderer do
-      @behaviour Jido.Character.Renderer
-
-      @impl true
-      def to_system_prompt(_char, opts), do: inspect(Enum.sort(opts))
-    end
-
-    defmodule OptsCharacter do
-      @moduledoc false
-      use Jido.Character,
-        defaults: %{name: "Opts"},
-        renderer: Jido.Character.RendererConfigTest.OptsRenderer,
-        renderer_opts: [format: :compact, depth: 1]
-    end
-
     test "per-call renderer_opts merge over the module's" do
       {:ok, char} = OptsCharacter.new()
 

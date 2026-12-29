@@ -4,10 +4,13 @@ defmodule Jido.Character.NewValidateTest do
   alias Jido.Character
 
   describe "validate/1" do
-    test "valid attrs with id passes" do
-      attrs = %{id: "test-char"}
-      assert {:ok, parsed} = Character.validate(attrs)
+    test "passes attrs with an id and applies defaults" do
+      assert {:ok, parsed} = Character.validate(%{id: "test-char"})
       assert parsed.id == "test-char"
+      assert parsed.knowledge == []
+      assert parsed.instructions == []
+      assert parsed.extensions == %{}
+      assert parsed.version == 1
     end
 
     @tag requirement: "validation requires an id"
@@ -15,86 +18,48 @@ defmodule Jido.Character.NewValidateTest do
       assert {:error, errors} = Character.validate(%{name: "Bob"})
       assert is_list(errors)
     end
-
-    test "applies defaults for optional fields" do
-      attrs = %{id: "test"}
-      {:ok, parsed} = Character.validate(attrs)
-      assert parsed.knowledge == []
-      assert parsed.instructions == []
-      assert parsed.extensions == %{}
-      assert parsed.version == 1
-    end
   end
 
-  describe "new/0" do
+  describe "new/0,1" do
     @tag requirement: "new characters get an id, timestamps and version 1"
-    test "creates character with generated id" do
+    test "creates character with generated id, timestamps and version 1" do
       assert {:ok, char} = Character.new()
       assert is_binary(char.id)
       assert String.length(char.id) > 0
-    end
-
-    @tag requirement: "new characters get an id, timestamps and version 1"
-    test "sets created_at and updated_at" do
-      {:ok, char} = Character.new()
       assert %DateTime{} = char.created_at
       assert %DateTime{} = char.updated_at
-    end
-
-    @tag requirement: "new characters get an id, timestamps and version 1"
-    test "sets version to 1" do
-      {:ok, char} = Character.new()
       assert char.version == 1
     end
-  end
 
-  describe "new/1" do
-    test "accepts custom attrs" do
-      {:ok, char} = Character.new(%{name: "Bob", description: "A test character"})
-      assert char.name == "Bob"
-      assert char.description == "A test character"
-    end
-
-    test "preserves explicit id" do
-      {:ok, char} = Character.new(%{id: "custom-id"})
-      assert char.id == "custom-id"
-    end
-
-    test "handles string keys" do
-      {:ok, char} = Character.new(%{"id" => "string-key-id"})
-      assert char.id == "string-key-id"
-    end
-
-    test "validates nested personality" do
+    test "accepts custom attrs, explicit ids, string keys and nested sections" do
       {:ok, char} =
         Character.new(%{
-          personality: %{
-            traits: ["curious", %{name: "helpful", intensity: 0.8}],
-            values: ["honesty"]
-          }
+          id: "custom-id",
+          name: "Bob",
+          description: "A test character",
+          personality: %{traits: ["curious", %{name: "helpful", intensity: 0.8}], values: ["honesty"]}
         })
 
+      assert char.id == "custom-id"
+      assert char.name == "Bob"
+      assert char.description == "A test character"
       assert length(char.personality.traits) == 2
+
+      assert {:ok, %{id: "string-key-id"}} = Character.new(%{"id" => "string-key-id"})
     end
   end
 
-  describe "new!/1" do
-    test "returns character on success" do
-      char = Character.new!(%{name: "Bob"})
-      assert char.name == "Bob"
-      assert is_binary(char.id)
+  describe "new!/0,1" do
+    test "returns the character on success" do
+      assert %{name: "Bob", id: id} = Character.new!(%{name: "Bob"})
+      assert is_binary(id)
+      assert %{version: 1} = Character.new!()
     end
 
     test "raises ArgumentError on invalid data" do
       assert_raise ArgumentError, ~r/Invalid character/, fn ->
         Character.new!(%{id: ""})
       end
-    end
-
-    test "with no args creates valid character" do
-      char = Character.new!()
-      assert is_binary(char.id)
-      assert char.version == 1
     end
   end
 end
