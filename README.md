@@ -361,9 +361,10 @@ documents the behaviour.
 
 A character module saves through its `adapter`, which defaults to
 `Jido.Character.Persistence.Memory`. That adapter keeps characters in a public
-ETS table keyed by module and `id`, so nothing is written to disk. The table
-belongs to the process that first uses the adapter and disappears when that
-process exits, so use it for tests and short-lived sessions.
+ETS table keyed by module and `id`, so nothing is written to disk. A dedicated
+process starts on first use and owns the table. Saved characters survive
+the exit of the first caller. If the owner exits, the next call starts with
+an empty table. Use this adapter for tests and short-lived sessions.
 
 ```elixir
 defmodule MyApp.Characters.Bot do

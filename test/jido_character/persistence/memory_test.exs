@@ -1,6 +1,6 @@
 defmodule Jido.Character.Persistence.MemoryTest do
-  # The ETS table is shared, so every test saves under ids no other test uses.
-  use ExUnit.Case, async: true
+  # The first-use tests stop the shared table owner.
+  use ExUnit.Case, async: false
 
   alias Jido.Character.Persistence.Memory
   alias Jido.Character.Test.SimpleCharacter
@@ -58,13 +58,64 @@ defmodule Jido.Character.Persistence.MemoryTest do
     assert :ets.info(Memory, :owner) == owner
   end
 
-  test "characters saved from a short-lived process survive its exit" do
-    {:ok, char} = SimpleCharacter.new(%{id: "mem-short-lived"})
+  describe "first use" do
+    setup do
+      if owner = Process.whereis(Memory.TableOwner), do: GenServer.stop(owner)
+      assert :ets.whereis(Memory) == :undefined
+      :ok
+    end
 
-    task = Task.async(fn -> Memory.save(@defn, char) end)
-    assert {:ok, %{id: "mem-short-lived"}} = Task.await(task)
+    test "concurrent first saves survive the exit of every caller" do
+      tasks =
+        for n <- 1..8 do
+          char = SimpleCharacter.new!(%{id: "mem-short-lived-#{n}"})
 
-    assert {:ok, %{id: "mem-short-lived"}} = Memory.get(@defn, "mem-short-lived")
+          task =
+            Task.async(fn ->
+              receive do
+                :save -> Memory.save(@defn, char)
+              end
+            end)
+
+          {task, Process.monitor(task.pid), char}
+        end
+
+      for {task, _, _} <- tasks, do: send(task.pid, :save)
+
+      for {task, ref, char} <- tasks do
+        assert {:ok, ^char} = Task.await(task)
+        assert_receive {:DOWN, ^ref, :process, _, :normal}, 1_000
+      end
+
+      for {_, _, char} <- tasks do
+        assert {:ok, ^char} = Memory.get(@defn, char.id)
+      end
+    end
+
+    test "clear_all/0 creates a fresh table after the dedicated owner exits" do
+      assert {:ok, _} = Memory.save(@defn, %{id: "mem-restart"})
+      owner = :ets.info(Memory, :owner)
+      :ok = GenServer.stop(owner)
+      assert :ets.whereis(Memory) == :undefined
+
+      assert :ok = Memory.clear_all()
+      assert :ets.info(Memory, :owner) == Process.whereis(Memory.TableOwner)
+      assert {:error, :not_found} = Memory.get(@defn, "mem-restart")
+    end
+
+    test "an old table remains readable until its original owner exits" do
+      legacy = start_supervised!({Agent, fn -> :ets.new(Memory, [:named_table, :set, :public]) end})
+      :ets.insert(Memory, {{@defn.module, "legacy"}, %{id: "legacy"}})
+
+      assert {:ok, %{id: "legacy"}} = Memory.get(@defn, "legacy")
+      owner = Process.whereis(Memory.TableOwner)
+      assert is_pid(owner)
+
+      assert :ets.info(Memory, :owner) == legacy
+      assert :ok = stop_supervised(Agent)
+      assert {:error, :not_found} = Memory.get(@defn, "legacy")
+      assert :ets.info(Memory, :owner) == owner
+    end
   end
 
   test "save/1 on a character module uses its configured adapter" do

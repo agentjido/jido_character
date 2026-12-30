@@ -57,8 +57,8 @@ Rules for agents and developers writing code that uses `jido_character`.
   are ignored rather than rejected, in `new/1` and `update/2` alike. Check
   spelling against the `Jido.Character.Schema.*` structs.
 - `save/1` calls the configured `adapter` (default
-  `Jido.Character.Persistence.Memory`, an ETS table that is lost when the VM
-  stops). Read back with `adapter().get(definition(), id)`.
+  `Jido.Character.Persistence.Memory`, an ETS table with a dedicated owner).
+  The data is lost when the owner exits. Read back with `adapter().get(definition(), id)`.
 - Custom adapters implement `save/2`, `get/2` and `delete/2` from
   `Jido.Character.Persistence.Adapter`.
 

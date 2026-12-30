@@ -5,14 +5,15 @@ defmodule Jido.Character.Persistence.Memory do
   Uses ETS for storage, keyed by `{module, id}` to support
   multiple character types with the same id.
 
-  This adapter is ephemeral - data is lost when the application stops.
-  The ETS table is owned by a dedicated process started on first use, so
-  it outlives whichever process happens to touch the adapter first.
+  A dedicated process starts on first use and owns the ETS table. Characters
+  survive the exit of the first caller. If the owner exits, ETS deletes the
+  data and the next call creates an empty table.
   Use for development, testing, or short-lived sessions.
   """
 
   @behaviour Jido.Character.Persistence.Adapter
 
+  alias __MODULE__.TableOwner
   alias Jido.Character.Definition
 
   @table __MODULE__
@@ -56,13 +57,15 @@ defmodule Jido.Character.Persistence.Memory do
     :ok
   end
 
-  # The table must not belong to the calling process: ETS deletes a table
-  # when its owner exits, so a first save from a short-lived process (a
-  # request handler, a Task, a test) would lose every saved character.
-  # A dedicated owner process creates the table instead. It is started
-  # unlinked, so no caller's exit can take it down, and every caller goes
-  # through it, which also serializes the check-then-create step.
+  # Only creation and handover from an older adapter need serialization.
+  # Once the owner has created the table, callers can use ETS directly.
   defp ensure_table do
+    if :ets.info(@table, :owner) != Process.whereis(TableOwner) do
+      ensure_owner()
+    end
+  end
+
+  defp ensure_owner do
     case TableOwner.start() do
       {:ok, _pid} -> TableOwner.ensure_table(@table)
       {:error, {:already_started, _pid}} -> TableOwner.ensure_table(@table)
@@ -112,30 +115,20 @@ defmodule Jido.Character.Persistence.Memory do
       {:noreply, state}
     end
 
-    defp ensure(state, nil), do: state
-
+    # Check existence and ownership together. A legacy owner can exit
+    # between two separate ETS lookups.
     defp ensure(state, table) do
-      case :ets.whereis(table) do
+      case :ets.info(table, :owner) do
         :undefined ->
           :ets.new(table, [:named_table, :set, :public, read_concurrency: true])
           %{state | table: table, monitored: nil}
 
-        _ref ->
-          monitor_owner(%{state | table: table}, table)
-      end
-    end
+        owner when owner == self() or owner == state.monitored ->
+          state
 
-    # If some other process already owns the table, watch it so the table
-    # can be recreated under this owner when that process exits.
-    defp monitor_owner(state, table) do
-      owner = :ets.info(table, :owner)
-
-      cond do
-        owner == self() -> %{state | monitored: nil}
-        state.monitored == owner -> state
-        true ->
+        owner ->
           Process.monitor(owner)
-          %{state | monitored: owner}
+          %{state | table: table, monitored: owner}
       end
     end
   end
