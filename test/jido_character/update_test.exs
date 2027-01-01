@@ -15,6 +15,24 @@ defmodule Jido.Character.UpdateTest do
 
   describe "update/2" do
     @tag requirement: "updates keep identity and bump version"
+    test "preserves opaque extension keys while updating schema fields" do
+      extensions = %{"name" => "old", "nested" => %{"role" => "old", "keep" => true}}
+      char = Character.new!(%{name: "Bob", identity: %{role: "old"}, extensions: extensions})
+
+      updated =
+        Character.update!(char, %{
+          "identity" => %{"role" => "new"},
+          "extensions" => %{"name" => "new", "nested" => %{"role" => "new"}}
+        })
+
+      assert updated.id == char.id
+      assert updated.version == char.version + 1
+      assert updated.identity.role == "new"
+      assert updated.extensions == %{"name" => "new", "nested" => %{"role" => "new", "keep" => true}}
+      assert Jason.decode!(Jason.encode!(updated.extensions, maps: :strict)) == updated.extensions
+    end
+
+    @tag requirement: "updates keep identity and bump version"
     test "applies fields, keeps identity and bumps version and updated_at", %{char: char} do
       char = %{char | updated_at: ~U[2000-01-01 00:00:00Z]}
 
