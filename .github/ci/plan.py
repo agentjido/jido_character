@@ -101,7 +101,22 @@ def plan(event, doc, revision, repo):
     if repo == "agentjido/jido_realm":
         cmd = 'git config --global user.name "Jido CI"\ngit config --global user.email "ci@agentjido.xyz"\numask 022\n' + cmd
     cmd += 'set -eo pipefail\nmix test' + args + ' | tee "$RUNNER_TEMP/selected.log"\n'
-    cmd += r"""grep -Eq '[1-9][0-9]* tests?, 0 failures?' "$RUNNER_TEMP/selected.log" """
+    # Mix exits nonzero on failure (pipefail above). Also reject an empty
+    # selection. ExUnit 1.20 prints "Result: 2 passed", older versions print
+    # "2 tests, 0 failures". Remove color codes used by some Mix aliases.
+    cmd += r"""awk '
+      { gsub(/\033\[[0-9;]*m/, "") }
+      /^Result: / { if ($2 + 0 > 0 && $3 ~ /^passed/) ran = 1; next }
+      /^[0-9]+ .*0 failures?/ {
+        n = 0
+        for (i = 2; i <= NF; i++) {
+          if ($i ~ /^(tests?|doctests?|property|properties),$/) n += $(i-1)
+          if ($i ~ /^(excluded|skipped)/) n -= $(i-1)
+        }
+        if (n > 0) ran = 1
+      }
+      END { exit !ran }
+    ' "$RUNNER_TEMP/selected.log" """
     return "selected", cmd.strip(), note + ["mix test" + args]
 
 

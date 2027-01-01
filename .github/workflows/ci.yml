@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          if echo 'f2ac95ddf45f63356ffc46138b6945a1305f4e3deb6052ffa01394554a916ffe  .github/ci/plan.py' | sha256sum --check --status; then
+          if echo '2d7ab954d4ac66f8840789224303b92546cbb49e8c1cb40bcdc5b8208bffe549  .github/ci/plan.py' | sha256sum --check --status; then
             python3 -IS .github/ci/plan.py
           fi
       - name: Set the job list
